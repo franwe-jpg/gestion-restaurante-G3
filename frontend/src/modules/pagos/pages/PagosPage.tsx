@@ -1,7 +1,9 @@
 import { useEffect, useState } from 'react';
+import { Receipt } from 'lucide-react';
 import { useSearchParams } from 'react-router-dom';
 
 import { useSesion } from '../../../shared/auth/useSesion';
+import { useAbrirDesdeUrl } from '../../../shared/hooks/useAbrirDesdeUrl';
 import { PageHeader } from '../../../shared/components/PageHeader';
 import { Button } from '../../../shared/components/ui/button';
 import { Card, CardContent } from '../../../shared/components/ui/card';
@@ -131,17 +133,18 @@ function EncabezadoDePagos({ pestana, onFacturar, onNuevoMedioPago }: Encabezado
   return (
     <PageHeader
       titulo="Pagos"
-      descripcion={DESCRIPCIONES[pestana] ?? DESCRIPCIONES.medios}
+      descripcion={DESCRIPCIONES[pestana] ?? DESCRIPCIONES.facturas}
       acciones={
-        <div className="flex w-full flex-col gap-2 sm:w-auto sm:flex-row">
-          <Button onClick={onFacturar} className="w-full sm:w-auto">
-            Facturar comanda
-          </Button>
+        <div className="flex w-full flex-col gap-2 sm:w-auto sm:flex-row sm:items-center">
           {pestana === 'medios' && onNuevoMedioPago && (
             <Button variant="brand-outline" onClick={onNuevoMedioPago} className="w-full sm:w-auto">
               Nuevo medio de pago
             </Button>
           )}
+          <Button size="lg" onClick={onFacturar} className="w-full sm:w-auto">
+            <Receipt className="h-5 w-5" aria-hidden="true" />
+            Facturar comanda
+          </Button>
         </div>
       }
     />
@@ -173,6 +176,11 @@ function PestanasDePagos({
       onCambiar={onCambiarPestana}
       items={[
         {
+          id: 'facturas',
+          etiqueta: 'Facturas',
+          contenido: <FacturasPanel key={refrescoFacturas} />,
+        },
+        {
           id: 'medios',
           etiqueta: 'Medios de pago',
           contenido: (
@@ -184,17 +192,15 @@ function PestanasDePagos({
             />
           ),
         },
-        {
-          id: 'facturas',
-          etiqueta: 'Facturas',
-          contenido: <FacturasPanel key={refrescoFacturas} />,
-        },
       ]}
     />
   );
 }
 
-/** S4-03: `/pagos?comanda=<id>` abre «Facturar»; se lee una vez y se quita de la URL. */
+/**
+ * S4-03: `/pagos?comanda=<id>` abre «Facturar» con esa comanda; se lee una vez y se quita de la
+ * URL. `/pagos?facturar=1` (acceso de Inicio) lo abre sin comanda elegida.
+ */
 function useComandaDelEnlace() {
   const [parametros, setParametros] = useSearchParams();
   const [inicial] = useState(() => {
@@ -214,12 +220,23 @@ function useComandaDelEnlace() {
   return inicial;
 }
 
-export function PagosPage() {
-  const gestiona = useSesion().puede('PAGOS_GESTIONAR');
+/** Diálogo «Facturar comanda»: con la comanda del enlace (`?comanda=`) o sin ninguna elegida. */
+function useFacturacion() {
   const enlace = useComandaDelEnlace();
   const [comandaInicial, setComandaInicial] = useState(enlace);
-  const [pestana, setPestana] = useState('medios');
   const [facturando, setFacturando] = useState(enlace !== undefined);
+  const abrirSinComanda = () => {
+    setComandaInicial(undefined);
+    setFacturando(true);
+  };
+  useAbrirDesdeUrl('facturar', abrirSinComanda);
+  return { comandaInicial, facturando, setFacturando, abrirSinComanda };
+}
+
+export function PagosPage() {
+  const gestiona = useSesion().puede('PAGOS_GESTIONAR');
+  const { comandaInicial, facturando, setFacturando, abrirSinComanda } = useFacturacion();
+  const [pestana, setPestana] = useState('facturas');
   const [refrescoFacturas, setRefrescoFacturas] = useState(0);
   const [incluirDeshabilitados, setIncluirDeshabilitados] = useState(false);
   const listado = useMediosPagoDelModulo(incluirDeshabilitados);
@@ -229,10 +246,7 @@ export function PagosPage() {
     <div className="space-y-6">
       <EncabezadoDePagos
         pestana={pestana}
-        onFacturar={() => {
-          setComandaInicial(undefined);
-          setFacturando(true);
-        }}
+        onFacturar={abrirSinComanda}
         onNuevoMedioPago={gestiona ? () => dialogo.abrir() : undefined}
       />
       <PestanasDePagos

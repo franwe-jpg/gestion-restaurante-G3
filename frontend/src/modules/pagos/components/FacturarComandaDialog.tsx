@@ -14,15 +14,16 @@ import {
 } from '../../../shared/components/ui/table';
 import { useApi } from '../../../shared/hooks/useApi';
 import { formatearFechaHora, formatearMoneda } from '../../../shared/lib/format';
-import { listarMediosPago } from '../api';
-import type { FacturaPrevia } from '../types';
+import { listarComandasPorFacturar, listarMediosPago } from '../api';
+import type { ComandaPorFacturar, FacturaPrevia } from '../types';
 
+import { SelectorDeComanda } from './SelectorDeComanda';
 import { useFacturarComanda } from './useFacturarComanda';
 
 export interface FacturarComandaDialogProps {
   onGenerada: () => void;
   onOpenChange: (abierto: boolean) => void;
-  /** Número de comanda recibido por el enlace desde Atención (S4-03). */
+  /** Comanda recibida por el enlace desde Atención o el mapa (`?comanda=`): salta al paso 2. */
   comandaInicial?: string;
 }
 
@@ -117,24 +118,21 @@ function CamposDelCobro({ formulario }: { formulario: Formulario }) {
   );
 }
 
-function Contenido({ formulario }: { formulario: Formulario }) {
+type ListaDeComandas = ReturnType<typeof useApi<ComandaPorFacturar[]>>;
+
+function Contenido({ formulario, lista }: { formulario: Formulario; lista: ListaDeComandas }) {
   return (
     <div className="space-y-4">
       {formulario.errores.general && <Alert variant="danger">{formulario.errores.general}</Alert>}
       {formulario.previa === null ? (
-        <FormField
-          id="factura-comanda"
-          label="N° de comanda"
-          required
-          error={formulario.errores.comanda}
-        >
-          <Input
-            id="factura-comanda"
-            inputMode="numeric"
-            value={formulario.comanda}
-            onChange={(evento) => formulario.setComanda(evento.target.value)}
-          />
-        </FormField>
+        <SelectorDeComanda
+          comandas={lista.datos}
+          cargando={lista.cargando}
+          error={lista.error}
+          valor={formulario.comanda}
+          onElegir={formulario.setComanda}
+          errorCampo={formulario.errores.comanda}
+        />
       ) : (
         <>
           <DetalleDeLaFactura previa={formulario.previa} />
@@ -145,18 +143,22 @@ function Contenido({ formulario }: { formulario: Formulario }) {
   );
 }
 
-/** Se monta solo mientras está abierto: cada apertura empieza pidiendo la comanda. */
+/** Se monta solo mientras está abierto: cada apertura empieza eligiendo la comanda. */
 export function FacturarComandaDialog({
   onGenerada,
   onOpenChange,
   comandaInicial,
 }: FacturarComandaDialogProps) {
   const formulario = useFacturarComanda({ onGenerada, comandaInicial });
+  const lista = useApi(listarComandasPorFacturar, 'comandas-por-facturar');
   const enVistaPrevia = formulario.previa === null;
+  const abierta =
+    lista.datos?.find((c) => String(c.comanda_id) === formulario.comanda)?.estado === 'ABIERTA';
 
   return (
     <Dialog
       open
+      size="lg"
       onOpenChange={onOpenChange}
       title="Facturar comanda"
       footer={
@@ -165,15 +167,17 @@ export function FacturarComandaDialog({
             Cancelar
           </Button>
           <Button
-            onClick={() => void (enVistaPrevia ? formulario.verFactura() : formulario.confirmar())}
+            onClick={() =>
+              void (enVistaPrevia ? formulario.verFactura(abierta) : formulario.confirmar())
+            }
             disabled={formulario.enviando}
           >
-            {enVistaPrevia ? 'Ver factura' : 'Confirmar'}
+            {enVistaPrevia ? (abierta ? 'Cerrar y ver factura' : 'Ver factura') : 'Confirmar'}
           </Button>
         </>
       }
     >
-      <Contenido formulario={formulario} />
+      <Contenido formulario={formulario} lista={lista} />
     </Dialog>
   );
 }

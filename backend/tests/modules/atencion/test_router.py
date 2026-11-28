@@ -63,6 +63,55 @@ def test_listar_comandas_incluye_mesa_estado_sin_filtro_implicito(
     assert pagina["items"][0]["fecha_hora"] == "2026-10-31T12:30:15.123456Z"
 
 
+def test_listar_comandas_informa_numero_de_mesa_y_si_esta_facturada(
+    cliente: TestClient, db: Session, comanda: Comanda
+) -> None:
+    db.execute(text("UPDATE mesas SET numero = 7 WHERE id = 1"))
+    cerrada = Comanda(mesa_id=2, estado=EstadoComanda.CERRADA, fecha_hora=comanda.fecha_hora)
+    facturada = Comanda(mesa_id=2, estado=EstadoComanda.CERRADA, fecha_hora=comanda.fecha_hora)
+    db.add_all([cerrada, facturada])
+    db.commit()
+    db.execute(
+        text(
+            "INSERT INTO facturas (comanda_id, fecha_emision, total, saldo_pendiente, estado) "
+            "VALUES (:id, '2026-10-31T13:00:00+00:00', 10, 10, 'ADEUDADA')"
+        ),
+        {"id": facturada.id},
+    )
+    db.commit()
+
+    items = {i["id"]: i for i in cliente.get("/api/v1/comandas").json()["items"]}
+
+    assert (items[comanda.id]["mesa_numero"], items[comanda.id]["facturada"]) == (7, False)
+    assert (items[cerrada.id]["mesa_numero"], items[cerrada.id]["facturada"]) == (2, False)
+    assert items[facturada.id]["facturada"] is True
+
+
+def test_listar_comandas_consulta_facturas_y_mesas_una_vez_por_pagina(
+    db: Session, comanda: Comanda, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from app.modules.atencion import adaptadores
+    from app.modules.atencion import service as atencion_service
+    from app.modules.pagos import service as pagos_service
+    from app.shared.paginacion import ParametrosPaginacion
+
+    db.add_all([Comanda(mesa_id=2, estado=EstadoComanda.CERRADA) for _ in range(3)])
+    db.commit()
+    llamadas: list[str] = []
+    original_facturas, original_mesas = pagos_service.ids_facturadas, adaptadores.numeros_de_mesas
+    monkeypatch.setattr(
+        pagos_service, "ids_facturadas", lambda *a: llamadas.append("f") or original_facturas(*a)
+    )
+    monkeypatch.setattr(
+        adaptadores, "numeros_de_mesas", lambda *a: llamadas.append("m") or original_mesas(*a)
+    )
+
+    pagina = atencion_service.listar_comandas(db, ParametrosPaginacion())
+
+    assert len(pagina.items) == 4
+    assert sorted(llamadas) == ["f", "m"]
+
+
 def test_listar_comandas_sin_registros_devuelve_pagina_vacia(cliente: TestClient) -> None:
     respuesta = cliente.get("/api/v1/comandas")
 
@@ -416,7 +465,7 @@ def test_cerrar_comanda_no_abierta_devuelve_409(
     assert db.get(Comanda, comanda.id).estado == estado
 
 
-def test_cerrar_comanda_pendiente_rechaza_con_metadatos_a02(
+def test_cerrar_comanda_pendiente_la_entrega_y_cierra(
     cliente: TestClient,
     db: Session,
     comanda: Comanda,
@@ -426,12 +475,24 @@ def test_cerrar_comanda_pendiente_rechaza_con_metadatos_a02(
 
     respuesta = cliente.post(f"/api/v1/comandas/{comanda.id}/cerrar")
 
-    assert respuesta.status_code == 409
-    assert respuesta.json()["detalle"] == "La comanda tiene productos pendientes de entrega"
-    assert respuesta.json()["pendientes"][0]["id"] == comanda.detalles[0].id
+    assert respuesta.status_code == 200
     db.expire_all()
-    assert db.get(Comanda, comanda.id).estado == EstadoComanda.ABIERTA
-    assert comanda.detalles[0].estado_entrega == EstadoEntrega.PENDIENTE
+    assert db.get(Comanda, comanda.id).estado == EstadoComanda.CERRADA
+    assert comanda.detalles[0].estado_entrega == EstadoEntrega.ENTREGADO
+
+
+def test_cerrar_comanda_entrega_todas_las_lineas(
+    cliente: TestClient, comanda_con_lineas: Comanda
+) -> None:
+    respuesta = cliente.post(f"/api/v1/comandas/{comanda_con_lineas.id}/cerrar")
+
+    assert respuesta.status_code == 200
+    assert respuesta.json()["estado"] == "CERRADA"
+    entregas = cliente.get(f"/api/v1/comandas/{comanda_con_lineas.id}/detalles").json()
+    assert [
+        (d["cantidad_lista"], d["cantidad_entregada"], d["estado_entrega"])
+        for d in entregas["detalles"]
+    ] == [(3, 3, "ENTREGADO"), (10, 10, "ENTREGADO")]
 
 
 @pytest.mark.parametrize("identificador", ["0", "-1", "abc", "1.5"])
@@ -711,16 +772,18 @@ def test_cerrar_comanda_permite_nueva_comanda_en_la_mesa(
     assert cliente.get(f"{RUTA_COMANDAS}?mesa_id={salon.mesa_id}").json()["total"] == 2
 
 
-def test_cerrar_comanda_con_pendientes_deja_la_mesa_ocupada(
+def test_cerrar_comanda_con_pendientes_las_entrega_y_libera_la_mesa(
     cliente: TestClient, db: Session, salon
 ) -> None:
     comanda_id = _abrir_comanda(cliente, salon)
 
     respuesta = cliente.post(f"{RUTA_COMANDAS}/{comanda_id}/cerrar")
 
-    assert respuesta.status_code == 409
-    assert respuesta.json()["detalle"] == "La comanda tiene productos pendientes de entrega"
-    assert _estado_mesa(db, salon.mesa_id) == "OCUPADA"
+    assert respuesta.status_code == 200
+    assert respuesta.json()["estado"] == "CERRADA"
+    assert _estado_mesa(db, salon.mesa_id) == "LIBRE"
+    detalles = cliente.get(f"{RUTA_COMANDAS}/{comanda_id}/detalles").json()["detalles"]
+    assert all(d["estado_entrega"] == "ENTREGADO" for d in detalles)
 
 
 def test_cerrar_comanda_dos_veces_no_libera_la_mesa_de_otra_comanda(
@@ -764,7 +827,7 @@ def test_put_entrega_parcial_responde_200_con_forma(
         "menu_ejecutivo_id": None,
         "cantidad": 10,
         "cantidad_entregada": 4,
-        "cantidad_lista": 0,
+        "cantidad_lista": 4,
         "estado_entrega": "PENDIENTE",
     }
     listado = cliente.get(f"/api/v1/comandas/{comanda_con_lineas.id}/detalles")
@@ -949,7 +1012,6 @@ def test_get_detalles_inexistente_responde_404_e_id_invalido_422(cliente: TestCl
 def test_ciclo_entregar_todo_y_cerrar_responde_200(cliente: TestClient, db: Session, salon) -> None:
     comanda_id = _abrir_comanda(cliente, salon)
     detalle = cliente.get(f"/api/v1/comandas/{comanda_id}/detalles").json()["detalles"][0]
-    assert cliente.post(f"/api/v1/comandas/{comanda_id}/cerrar").status_code == 409
 
     entrega = cliente.put(
         f"/api/v1/comandas/{comanda_id}/detalles/{detalle['id']}/entrega",
@@ -963,7 +1025,7 @@ def test_ciclo_entregar_todo_y_cerrar_responde_200(cliente: TestClient, db: Sess
     assert _estado_mesa(db, salon.mesa_id) == "LIBRE"
 
 
-def test_ciclo_desmarcar_una_unidad_y_cerrar_responde_409(
+def test_ciclo_desmarcar_una_unidad_y_cerrar_entrega_lo_que_faltaba(
     cliente: TestClient, db: Session, salon
 ) -> None:
     comanda_id = _abrir_comanda(cliente, salon)
@@ -974,9 +1036,10 @@ def test_ciclo_desmarcar_una_unidad_y_cerrar_responde_409(
 
     cierre = cliente.post(f"/api/v1/comandas/{comanda_id}/cerrar")
 
-    assert cierre.status_code == 409
-    assert cierre.json()["pendientes"][0]["id"] == detalle["id"]
-    assert _estado_mesa(db, salon.mesa_id) == "OCUPADA"
+    assert cierre.status_code == 200
+    linea = cliente.get(f"/api/v1/comandas/{comanda_id}/detalles").json()["detalles"][0]
+    assert linea["cantidad_entregada"] == detalle["cantidad"]
+    assert _estado_mesa(db, salon.mesa_id) == "LIBRE"
 
 
 # Listo en cocina (HU-M4-12)
@@ -1062,6 +1125,19 @@ def test_put_listo_linea_entregada_responde_409_con_detalle(
 
     assert respuesta.status_code == 409
     assert respuesta.json() == {"detalle": "La línea ya se entregó por completo"}
+
+
+def test_put_listo_menor_que_entregado_responde_409_con_detalle(
+    cliente: TestClient, comanda_con_lineas: Comanda
+) -> None:
+    cliente.put(_ruta_entrega(comanda_con_lineas, 1), json={"cantidad_entregada": 4})
+
+    respuesta = cliente.put(_ruta_listo(comanda_con_lineas, 1), json={"cantidad_lista": 3})
+
+    assert respuesta.status_code == 409
+    assert respuesta.json() == {
+        "detalle": "La cantidad lista no puede ser menor que la entregada (4)"
+    }
 
 
 def test_put_listo_cantidad_mayor_responde_422_con_detalle(
@@ -1210,9 +1286,7 @@ def test_ciclo_listo_entregar_y_cerrar_responde_200(cliente: TestClient, salon) 
     assert (listo.status_code, entrega.status_code, cierre.status_code) == (200, 200, 200)
 
 
-def test_ciclo_listo_sin_entregar_no_permite_cerrar_responde_409(
-    cliente: TestClient, salon
-) -> None:
+def test_ciclo_listo_sin_entregar_y_cerrar_entrega_todo(cliente: TestClient, salon) -> None:
     comanda_id = _abrir_comanda(cliente, salon)
     detalle = cliente.get(f"/api/v1/comandas/{comanda_id}/detalles").json()["detalles"][0]
 
@@ -1223,4 +1297,23 @@ def test_ciclo_listo_sin_entregar_no_permite_cerrar_responde_409(
     cierre = cliente.post(f"/api/v1/comandas/{comanda_id}/cerrar")
 
     assert listo.status_code == 200
-    assert cierre.status_code == 409
+    assert cierre.status_code == 200
+    linea = cliente.get(f"/api/v1/comandas/{comanda_id}/detalles").json()["detalles"][0]
+    assert linea["estado_entrega"] == "ENTREGADO"
+
+
+def test_reabrir_comanda_facturada_responde_409(
+    cliente: TestClient, db: Session, comanda: Comanda, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from app.modules.pagos import service as pagos_service
+
+    monkeypatch.setattr(pagos_service, "esta_facturada", lambda _db, _id: True, raising=False)
+    comanda.estado = EstadoComanda.CERRADA
+    db.commit()
+
+    respuesta = cliente.post(f"/api/v1/comandas/{comanda.id}/reabrir")
+
+    assert respuesta.status_code == 409
+    assert respuesta.json() == {"detalle": "No se puede reabrir una comanda facturada"}
+    db.expire_all()
+    assert db.get(Comanda, comanda.id).estado == EstadoComanda.CERRADA

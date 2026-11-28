@@ -57,24 +57,35 @@ function AccionesMesa({ mesa, onEditar, onEliminar, onAbrirComanda }: AccionesMe
   );
 }
 
+const COLUMNA_SECTOR: ColumnaTabla<Mesa> = {
+  clave: 'sector',
+  encabezado: 'Sector',
+  render: (mesa) => mesa.sector.nombre,
+};
+
+type OpcionesColumnas = Pick<AccionesMesaProps, 'onEditar' | 'onEliminar' | 'onAbrirComanda'> & {
+  mostrarSector: boolean;
+};
+
 function columnas({
   onEditar,
   onEliminar,
   onAbrirComanda,
-}: Pick<AccionesMesaProps, 'onEditar' | 'onEliminar' | 'onAbrirComanda'>): ColumnaTabla<Mesa>[] {
+  mostrarSector,
+}: OpcionesColumnas): ColumnaTabla<Mesa>[] {
   const base: ColumnaTabla<Mesa>[] = [
     {
       clave: 'numero',
       encabezado: 'Número',
       render: (mesa) => mesa.numero,
-      className: 'text-right',
+      className: 'w-24 text-right',
     },
-    { clave: 'sector', encabezado: 'Sector', render: (mesa) => mesa.sector.nombre },
+    ...(mostrarSector ? [COLUMNA_SECTOR] : []),
     {
       clave: 'capacidad',
       encabezado: 'Capacidad',
       render: (mesa) => mesa.capacidad,
-      className: 'text-right',
+      className: 'w-28 text-right',
     },
     {
       clave: 'estado',
@@ -110,6 +121,10 @@ export interface MesasTablaProps {
   onEditar?: (mesa: Mesa) => void;
   onEliminar?: (mesa: Mesa) => void;
   onAbrirComanda?: (mesa: Mesa) => void;
+  /** Dentro de un sector desplegado la columna «Sector» sobra. */
+  mostrarSector?: boolean;
+  /** Texto del estado vacío; por defecto invita a crear la primera mesa. */
+  descripcionVacio?: string;
 }
 
 export function MesasTabla({
@@ -120,10 +135,12 @@ export function MesasTabla({
   onEditar,
   onEliminar,
   onAbrirComanda,
+  mostrarSector = true,
+  descripcionVacio = 'Creá la primera mesa para empezar a atender.',
 }: MesasTablaProps) {
   return (
     <DataTable
-      columnas={columnas({ onEditar, onEliminar, onAbrirComanda })}
+      columnas={columnas({ onEditar, onEliminar, onAbrirComanda, mostrarSector })}
       filas={mesas}
       obtenerClave={(mesa) => mesa.id}
       cargando={cargando}
@@ -133,7 +150,7 @@ export function MesasTabla({
         <EmptyState
           icono={Armchair}
           titulo="No hay mesas disponibles"
-          descripcion="Creá la primera mesa para empezar a atender."
+          descripcion={descripcionVacio}
         />
       }
     />

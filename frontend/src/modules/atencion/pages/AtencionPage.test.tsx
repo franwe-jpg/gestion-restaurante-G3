@@ -11,7 +11,6 @@ vi.mock('../api', () => ({
   cerrarComanda: vi.fn(),
   anularComanda: vi.fn(),
   asignarMozoComanda: vi.fn(),
-  consultarPendientes: vi.fn(),
   consultarEntregas: vi.fn(),
   registrarEntrega: vi.fn(),
   listarClientes: vi.fn(),
@@ -85,10 +84,6 @@ beforeEach(() => {
     exito: true,
     datos: { items: [], total: 0, limit: 50, offset: 0 },
   });
-  vi.mocked(api.consultarPendientes).mockResolvedValue({
-    exito: true,
-    datos: { comanda_id: 3, pendientes: [] },
-  });
 });
 
 it('informa conjunto vacío y no ofrece cerrar comandas ya cerradas', async () => {
@@ -106,7 +101,10 @@ it('informa conjunto vacío y no ofrece cerrar comandas ya cerradas', async () =
     datos: { ...PAGINA, items: [{ ...COMANDA, estado: 'CERRADA' }] },
   });
   render(<AtencionPage />);
-  expect(await screen.findByRole('button', { name: 'Cerrar comanda #3' })).toBeDisabled();
+  expect(
+    await screen.findByRole('button', { name: 'Ver detalle de la comanda #3' }),
+  ).toBeInTheDocument();
+  expect(screen.queryByRole('button', { name: 'Cerrar comanda #3' })).toBeNull();
 });
 
 it('usa estados vacíos distintos para colección sin registros y filtros sin coincidencias', async () => {
@@ -239,24 +237,60 @@ function entregas(entregada: number, estado: 'ABIERTA' | 'CERRADA' = 'ABIERTA') 
   };
 }
 
-it('consulta A02 antes de confirmar, informa detalles y ofrece gestionar entregas', async () => {
-  vi.mocked(api.consultarPendientes).mockResolvedValue({
-    exito: true,
-    datos: { comanda_id: 3, pendientes: [PENDIENTE_81] },
-  });
-  render(<AtencionPage />);
-  fireEvent.click(await screen.findByRole('button', { name: 'Cerrar comanda #3' }));
-  const dialogo = await screen.findByRole('dialog');
-  expect(within(dialogo).getByText(/Detalle #81/)).toBeInTheDocument();
-  expect(
-    within(dialogo).queryByRole('button', { name: 'Confirmar cierre' }),
-  ).not.toBeInTheDocument();
-  expect(within(dialogo).getByRole('button', { name: 'Gestionar entregas' })).toBeInTheDocument();
-  expect(within(dialogo).queryByText(/pendiente de integración/)).not.toBeInTheDocument();
-  expect(api.cerrarComanda).not.toHaveBeenCalled();
+it('?verComanda=<id> abre las entregas de esa comanda y quita el parámetro (mapa del local)', async () => {
+  vi.mocked(api.consultarEntregas).mockResolvedValue({ exito: true, datos: entregas(1) });
+  renderEn('/atencion?verComanda=3');
+  const dialogo = await screen.findByRole('dialog', { name: /Entregas de la comanda #3/ });
+  expect(api.consultarEntregas).toHaveBeenCalledWith(3);
+  expect(await within(dialogo).findByText('Entregados: 1 de 2')).toBeInTheDocument();
+  await waitFor(() => expect(screen.getByTestId('ubicacion')).toHaveTextContent(/^\/atencion$/));
 });
 
-it('abre las entregas desde la fila de una comanda en cualquier estado', async () => {
+it('?verComanda= con un valor inválido no abre nada y se quita de la URL', async () => {
+  renderEn('/atencion?verComanda=abc');
+  await screen.findByText('Comanda #3');
+  await waitFor(() => expect(screen.getByTestId('ubicacion')).toHaveTextContent(/^\/atencion$/));
+  expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  expect(api.consultarEntregas).not.toHaveBeenCalled();
+});
+
+it('una comanda ABIERTA ofrece «Entregas»; una CERRADA o ANULADA, «Ver detalle»', async () => {
+  vi.mocked(api.listarComandas).mockResolvedValue({
+    exito: true,
+    datos: {
+      ...PAGINA,
+      items: [
+        COMANDA,
+        { ...COMANDA, id: 4, estado: 'CERRADA' },
+        { ...COMANDA, id: 5, estado: 'ANULADA' },
+      ],
+      total: 3,
+    },
+  });
+  render(<AtencionPage />);
+  expect(
+    await screen.findByRole('button', { name: 'Entregas de la comanda #3' }),
+  ).toBeInTheDocument();
+  for (const id of [4, 5]) {
+    expect(
+      screen.getByRole('button', { name: `Ver detalle de la comanda #${id}` }),
+    ).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: `Entregas de la comanda #${id}` })).toBeNull();
+  }
+});
+
+it('?verComanda=<id> de una comanda cerrada abre el detalle de solo lectura', async () => {
+  vi.mocked(api.consultarEntregas).mockResolvedValue({
+    exito: true,
+    datos: entregas(1, 'CERRADA'),
+  });
+  renderEn('/atencion?verComanda=3');
+  const dialogo = await screen.findByRole('dialog', { name: /Detalle de la comanda #3/ });
+  expect(await within(dialogo).findByText('Entregados: 1 de 2')).toBeInTheDocument();
+  expect(within(dialogo).queryByRole('button', { name: /unidad|todo/ })).toBeNull();
+});
+
+it('abre el detalle desde la fila de una comanda cerrada', async () => {
   vi.mocked(api.listarComandas).mockResolvedValue({
     exito: true,
     datos: { ...PAGINA, items: [{ ...COMANDA, estado: 'CERRADA' }] },
@@ -266,94 +300,72 @@ it('abre las entregas desde la fila de una comanda en cualquier estado', async (
     datos: entregas(2, 'CERRADA'),
   });
   render(<AtencionPage />);
-  fireEvent.click(await screen.findByRole('button', { name: 'Entregas de la comanda #3' }));
+  fireEvent.click(await screen.findByRole('button', { name: 'Ver detalle de la comanda #3' }));
   const dialogo = await screen.findByRole('dialog');
   expect(api.consultarEntregas).toHaveBeenCalledWith(3);
-  expect(await within(dialogo).findByText('2 de 2')).toBeInTheDocument();
+  expect(await within(dialogo).findByText('Entregados: 2 de 2')).toBeInTheDocument();
   fireEvent.click(within(dialogo).getByRole('button', { name: 'Volver' }));
   expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
 });
 
-it('intercambia el cierre y las entregas sin anidar modales y recarga los pendientes', async () => {
-  vi.mocked(api.consultarPendientes)
-    .mockResolvedValueOnce({ exito: true, datos: { comanda_id: 3, pendientes: [PENDIENTE_81] } })
-    .mockResolvedValueOnce({ exito: true, datos: { comanda_id: 3, pendientes: [] } });
-  vi.mocked(api.consultarEntregas).mockResolvedValue({ exito: true, datos: entregas(0) });
-  render(<AtencionPage />);
-  fireEvent.click(await screen.findByRole('button', { name: 'Cerrar comanda #3' }));
-  fireEvent.click(await screen.findByRole('button', { name: 'Gestionar entregas' }));
-  expect(await screen.findByText('Entregas de la comanda #3')).toBeInTheDocument();
-  expect(screen.getAllByRole('dialog')).toHaveLength(1);
-  expect(screen.queryByText('Cerrar comanda #3')).not.toBeInTheDocument();
-  fireEvent.click(screen.getByRole('button', { name: 'Volver' }));
-  expect(await screen.findByText('Cerrar comanda #3')).toBeInTheDocument();
-  expect(screen.getAllByRole('dialog')).toHaveLength(1);
-  expect(await screen.findByRole('button', { name: 'Confirmar cierre' })).toBeInTheDocument();
-  expect(api.consultarPendientes).toHaveBeenCalledTimes(2);
-});
+async function renderConConfirmacion() {
+  const { ConfirmProvider } = await import('../../../shared/components/ui/confirm-dialog');
+  render(
+    <ConfirmProvider>
+      <AtencionPage />
+    </ConfirmProvider>,
+  );
+}
 
-it('cierra la comanda tras entregar todo desde el modal de entregas', async () => {
-  vi.mocked(api.consultarPendientes)
-    .mockResolvedValueOnce({ exito: true, datos: { comanda_id: 3, pendientes: [PENDIENTE_81] } })
-    .mockResolvedValueOnce({ exito: true, datos: { comanda_id: 3, pendientes: [] } });
-  vi.mocked(api.consultarEntregas).mockResolvedValue({ exito: true, datos: entregas(0) });
-  vi.mocked(api.registrarEntrega).mockResolvedValue({ exito: true, datos: entregas(2) });
+it('«Cerrar» confirma que se entrega todo y libera la mesa, cierra y actualiza el listado', async () => {
   vi.mocked(api.cerrarComanda).mockResolvedValue({
     exito: true,
     datos: { ...COMANDA, estado: 'CERRADA', detalles: [] },
   });
-  render(<AtencionPage />);
+  await renderConConfirmacion();
   fireEvent.click(await screen.findByRole('button', { name: 'Cerrar comanda #3' }));
-  fireEvent.click(await screen.findByRole('button', { name: 'Gestionar entregas' }));
-  fireEvent.click(await screen.findByRole('button', { name: 'Entregar todo de Milanesa' }));
-  expect(await screen.findByText('No falta servir nada')).toBeInTheDocument();
-  expect(api.registrarEntrega).toHaveBeenCalledWith(3, 81, 2);
-  fireEvent.click(screen.getByRole('button', { name: 'Volver' }));
-  fireEvent.click(await screen.findByRole('button', { name: 'Confirmar cierre' }));
+  const confirmacion = await screen.findByRole('dialog', { name: '¿Cerrar la comanda #3?' });
+  expect(confirmacion).toHaveTextContent(
+    'Se marcará todo como listo y entregado, se cerrará la comanda #3 y se liberará la mesa 7.',
+  );
+  fireEvent.click(within(confirmacion).getByRole('button', { name: 'Cerrar comanda' }));
   await waitFor(() => expect(api.cerrarComanda).toHaveBeenCalledWith(3));
   expect(await screen.findByText('Comanda cerrada')).toBeInTheDocument();
+  await waitFor(() => expect(api.listarComandas).toHaveBeenCalledTimes(2));
 });
 
-it('solo cierra tras confirmar y actualiza el listado', async () => {
-  vi.mocked(api.cerrarComanda).mockResolvedValue({
+it('la confirmación nombra el número real de la mesa que trae el listado', async () => {
+  vi.mocked(api.listarComandas).mockResolvedValue({
     exito: true,
-    datos: { ...COMANDA, estado: 'CERRADA', detalles: [] },
+    datos: { ...PAGINA, items: [{ ...COMANDA, mesa_numero: 12 }] },
   });
-  render(<AtencionPage />);
+  await renderConConfirmacion();
   fireEvent.click(await screen.findByRole('button', { name: 'Cerrar comanda #3' }));
-  fireEvent.click(await screen.findByRole('button', { name: 'Confirmar cierre' }));
-  await waitFor(() => expect(api.cerrarComanda).toHaveBeenCalledWith(3));
-  expect(await screen.findByText('Comanda cerrada')).toBeInTheDocument();
+  const confirmacion = await screen.findByRole('dialog', { name: '¿Cerrar la comanda #3?' });
+  expect(confirmacion).toHaveTextContent('se liberará la mesa 12.');
 });
 
-it('ante conflicto reconsulta pendientes sin anunciar cierre exitoso', async () => {
+it('al cancelar la confirmación no cierra', async () => {
+  await renderConConfirmacion();
+  fireEvent.click(await screen.findByRole('button', { name: 'Cerrar comanda #3' }));
+  const confirmacion = await screen.findByRole('dialog', { name: '¿Cerrar la comanda #3?' });
+  fireEvent.click(within(confirmacion).getByRole('button', { name: 'Cancelar' }));
+  await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+  expect(api.cerrarComanda).not.toHaveBeenCalled();
+});
+
+it('si el cierre falla muestra el error y no anuncia el cierre', async () => {
   vi.mocked(api.cerrarComanda).mockResolvedValue({
     exito: false,
     datos: null,
-    error: 'Hay entregas pendientes',
+    error: 'Solo se puede cerrar una comanda ABIERTA',
   });
-  vi.mocked(api.consultarPendientes)
-    .mockResolvedValueOnce({ exito: true, datos: { comanda_id: 3, pendientes: [] } })
-    .mockResolvedValueOnce({
-      exito: true,
-      datos: {
-        comanda_id: 3,
-        pendientes: [{ id: 81, producto_id: 12, cantidad: 2, menu_ejecutivo_id: null }],
-      },
-    });
-  render(<AtencionPage />);
+  await renderConConfirmacion();
   fireEvent.click(await screen.findByRole('button', { name: 'Cerrar comanda #3' }));
-  fireEvent.click(await screen.findByRole('button', { name: 'Confirmar cierre' }));
-  expect(await screen.findByText(/Detalle #81/)).toBeInTheDocument();
+  const confirmacion = await screen.findByRole('dialog', { name: '¿Cerrar la comanda #3?' });
+  fireEvent.click(within(confirmacion).getByRole('button', { name: 'Cerrar comanda' }));
+  expect(await screen.findByText('Solo se puede cerrar una comanda ABIERTA')).toBeInTheDocument();
   expect(screen.queryByText('Comanda cerrada')).not.toBeInTheDocument();
-});
-
-it('cancela el cierre sin llamar a la acción de negocio', async () => {
-  render(<AtencionPage />);
-  fireEvent.click(await screen.findByRole('button', { name: 'Cerrar comanda #3' }));
-  fireEvent.click(await screen.findByRole('button', { name: 'Cancelar' }));
-  expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
-  expect(api.cerrarComanda).not.toHaveBeenCalled();
 });
 
 it('ofrece anular solo para comandas ABIERTA y cancela sin solicitar la operación', async () => {
@@ -434,19 +446,6 @@ it('muestra el motivo de rechazo al anular y recarga el estado actual', async ()
   expect(await screen.findByText('No se puede anular porque está facturada')).toBeInTheDocument();
   expect(screen.queryByText('Comanda anulada')).not.toBeInTheDocument();
   await waitFor(() => expect(api.listarComandas).toHaveBeenCalledTimes(2));
-});
-
-it('ante fallo de consulta de entregas no habilita la confirmación', async () => {
-  vi.mocked(api.consultarPendientes).mockResolvedValue({
-    exito: false,
-    datos: null,
-    error: 'No se pudieron leer las entregas',
-  });
-  render(<AtencionPage />);
-  fireEvent.click(await screen.findByRole('button', { name: 'Cerrar comanda #3' }));
-  expect(await screen.findByRole('alert')).toHaveTextContent('No se pudieron leer las entregas');
-  expect(screen.queryByRole('button', { name: 'Confirmar cierre' })).not.toBeInTheDocument();
-  expect(api.cerrarComanda).not.toHaveBeenCalled();
 });
 
 it('pagina conservando los filtros y muestra errores de listado con reintento', async () => {
@@ -585,24 +584,24 @@ describe('AtencionPage · enlace Comanda → Factura (S4-03)', () => {
   const CERRADA = { ...COMANDA, id: 4, estado: 'CERRADA' as const };
   const ANULADA = { ...COMANDA, id: 5, estado: 'ANULADA' as const };
 
-  it('ofrece «Facturar» solo en comandas CERRADA (E12)', async () => {
+  it('ofrece «Cobrar» solo en comandas CERRADA (E12)', async () => {
     vi.mocked(api.listarComandas).mockResolvedValue({
       exito: true,
       datos: { ...PAGINA, items: [COMANDA, CERRADA, ANULADA], total: 3 },
     });
     render(<AtencionPage />);
     await screen.findByText('Comanda #4');
-    expect(screen.getAllByRole('button', { name: /^Facturar comanda/ })).toHaveLength(1);
-    expect(screen.getByRole('button', { name: 'Facturar comanda #4' })).toBeInTheDocument();
+    expect(screen.getAllByRole('button', { name: /^Cobrar comanda/ })).toHaveLength(1);
+    expect(screen.getByRole('button', { name: 'Cobrar comanda #4' })).toBeEnabled();
   });
 
-  it('«Facturar» navega a /pagos?comanda=<id> (E07)', async () => {
+  it('«Cobrar» navega a /pagos?comanda=<id> (E07)', async () => {
     vi.mocked(api.listarComandas).mockResolvedValue({
       exito: true,
       datos: { ...PAGINA, items: [CERRADA], total: 1 },
     });
     renderEn('/atencion');
-    fireEvent.click(await screen.findByRole('button', { name: 'Facturar comanda #4' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Cobrar comanda #4' }));
     expect(screen.getByTestId('ubicacion')).toHaveTextContent('/pagos?comanda=4');
   });
 
@@ -613,6 +612,6 @@ describe('AtencionPage · enlace Comanda → Factura (S4-03)', () => {
     });
     render(<AtencionPage />);
     await screen.findByRole('heading', { name: 'No hay comandas registradas' });
-    expect(screen.queryByRole('button', { name: /Facturar comanda/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Cobrar comanda/ })).not.toBeInTheDocument();
   });
 });

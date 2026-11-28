@@ -16,8 +16,20 @@ from pydantic import (
 )
 
 from app.modules.atencion.reporte import TurnoReporte
-from app.shared.contratos.comanda import DetalleComandaCrear, EstadoComanda, EstadoEntrega
+from app.shared.contratos.comanda import (
+    ComandaResumen,
+    DetalleComandaCrear,
+    EstadoComanda,
+    EstadoEntrega,
+)
 from app.shared.paginacion import ParametrosPaginacion
+
+
+class ComandaListado(ComandaResumen):
+    """Fila del listado de comandas: suma el número de la mesa (M3) y si ya se facturó (M6)."""
+
+    mesa_numero: int | None = None
+    facturada: bool = False
 
 
 class DetallePendiente(DetalleComandaCrear):

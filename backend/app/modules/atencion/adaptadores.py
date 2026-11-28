@@ -36,6 +36,11 @@ class MesasDeSalon:
         salon_service.liberar_mesa(db, mesa_id)
 
 
+def numeros_de_mesas(db: Session, mesa_ids: list[int]) -> dict[int, int]:
+    """Número de cada mesa (M3) para el listado de comandas, en una sola consulta."""
+    return salon_service.numeros_de_mesas(db, mesa_ids)
+
+
 class MozosDeSalon:
     """Valida mozos usando exclusivamente el servicio público de M3."""
 

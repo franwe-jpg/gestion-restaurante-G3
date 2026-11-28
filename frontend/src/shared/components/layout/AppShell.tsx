@@ -6,8 +6,10 @@ import { Sheet } from '../ui/sheet';
 import { BotonTema } from './BotonTema';
 import { MenuSesion } from './MenuSesion';
 import { Navbar } from './Navbar';
+import { PieDePagina } from './PieDePagina';
 import { ELEMENTOS_NAVEGACION } from './navegacion';
 import { Sidebar } from './Sidebar';
+import { NOMBRE_RESTAURANTE } from '../../marca';
 
 const TITULOS_EXTRA: Record<string, string> = {
   '/salud': 'Estado del backend',
@@ -37,13 +39,13 @@ export function AppShell() {
   const cerrarMenuMovil = () => setMenuMovilAbierto(false);
 
   return (
-    <div className="flex min-h-screen bg-slate-50 font-sans text-slate-900">
+    <div className="flex min-h-screen bg-slate-50 pb-12 font-sans text-slate-900">
       <a href="#contenido" className="enlace-salto">
         Saltar al contenido
       </a>
       {/* Sidebar Fija en Escritorio */}
       <div className="hidden md:block">
-        <Sidebar colapsada={sidebarColapsada} className="sticky top-0 h-screen" />
+        <Sidebar colapsada={sidebarColapsada} className="sticky top-0 h-[calc(100vh-3rem)]" />
       </div>
 
       {/* Drawer Móvil (Sheet) */}
@@ -51,7 +53,7 @@ export function AppShell() {
         open={menuMovilAbierto}
         onOpenChange={setMenuMovilAbierto}
         side="left"
-        title="GastroAdmin · Menú"
+        title={`${NOMBRE_RESTAURANTE} · Menú`}
       >
         <Sidebar alSeleccionarEnlace={cerrarMenuMovil} className="w-full border-none p-0" />
       </Sheet>
@@ -83,6 +85,7 @@ export function AppShell() {
           </ErrorBoundary>
         </main>
       </div>
+      <PieDePagina />
     </div>
   );
 }

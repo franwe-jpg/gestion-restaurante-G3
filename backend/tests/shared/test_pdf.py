@@ -2,7 +2,17 @@
 
 from datetime import datetime
 
-from app.shared.pdf import DocumentoPdf, TablaPdf, normalizar_texto, renderizar
+from app.shared.pdf import (
+    BloqueCartaPdf,
+    CartaPdf,
+    DocumentoPdf,
+    ItemCartaPdf,
+    SeccionCartaPdf,
+    TablaPdf,
+    normalizar_texto,
+    renderizar,
+    renderizar_carta,
+)
 
 GENERADO = datetime(2026, 11, 6, 10, 30)
 
@@ -121,3 +131,48 @@ def test_renderizar_acepta_anchos_y_columnas_alineadas_a_la_derecha() -> None:
 
     assert b"Milanesa" in contenido
     assert contenido.startswith(b"%PDF-")
+
+
+def _carta(secciones: list[SeccionCartaPdf]) -> CartaPdf:
+    return CartaPdf(
+        marca="Fogón del Valle",
+        titulo="Nuestra carta",
+        leyenda="Precios vigentes al 28/11/2026",
+        secciones=secciones,
+        aviso_vacia="La carta no tiene productos disponibles.",
+    )
+
+
+def test_renderizar_carta_dibuja_secciones_productos_y_precios() -> None:
+    item = ItemCartaPdf(
+        "Ñoquis",
+        "$ 11.000,00",
+        "De papa",
+        ["vegetariano"],
+        precio_anterior="$ 13.000,00",
+        notas=["Promoción: Martes de pastas"],
+    )
+    ejecutivo = ItemCartaPdf("Ejecutivo", "$ 19.500,00", detalle="Incluye: Ñoquis, Flan")
+    bloques = [BloqueCartaPdf(None, [item]), BloqueCartaPdf("Menú ejecutivo", [ejecutivo])]
+    contenido = renderizar_carta(_carta([SeccionCartaPdf("Pastas", bloques)]), comprimir=False)
+
+    assert contenido.startswith(b"%PDF-")
+    textos = ("Fogón del Valle", "PASTAS", "Ñoquis", "$ 11.000,00", "$ 13.000,00", "De papa")
+    for texto in (*textos, "VEGETARIANO", "Martes de pastas", "Menú ejecutivo", "Incluye"):
+        assert texto.encode("latin-1") in contenido
+
+
+def test_renderizar_carta_vacia_muestra_el_aviso() -> None:
+    contenido = renderizar_carta(_carta([]), comprimir=False)
+
+    assert b"La carta no tiene productos disponibles." in contenido
+
+
+def test_renderizar_carta_parte_nombres_largos_y_agrega_paginas() -> None:
+    largo = ItemCartaPdf("Milanesa " * 12, "$ 9.000,00")
+    items = [largo] + [ItemCartaPdf(f"Plato {n}", "$ 1,00") for n in range(60)]
+    seccion = SeccionCartaPdf("Platos", [BloqueCartaPdf(None, items)])
+    contenido = renderizar_carta(_carta([seccion]), comprimir=False)
+
+    assert b"Plato 59" in contenido
+    assert "Página 2 de".encode("latin-1") in contenido

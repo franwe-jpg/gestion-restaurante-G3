@@ -185,13 +185,13 @@ def test_crear_mesa_repetida_en_el_sector_responde_409_con_detalle(
     respuesta = cliente.post(RUTA_MESAS, json=_cuerpo_mesa(sector.id, numero=3))
 
     assert respuesta.status_code == 409
-    assert respuesta.json() == {"detalle": "La mesa 3 ya existe en el sector Salón principal"}
+    assert respuesta.json() == {"detalle": "Ya existe una mesa con el número 3."}
     assert _cantidad_mesas(db) == 1
 
 
 # CA 3, limite
-def test_crear_el_mismo_numero_en_otro_sector_responde_201(
-    cliente: TestClient, fabrica_sector, fabrica_mesa
+def test_crear_el_mismo_numero_en_otro_sector_responde_409(
+    cliente: TestClient, db: Session, fabrica_sector, fabrica_mesa
 ) -> None:
     salon = fabrica_sector("Salón principal")
     terraza = fabrica_sector("Terraza")
@@ -199,8 +199,9 @@ def test_crear_el_mismo_numero_en_otro_sector_responde_201(
 
     respuesta = cliente.post(RUTA_MESAS, json=_cuerpo_mesa(terraza.id, numero=3))
 
-    assert respuesta.status_code == 201
-    assert respuesta.json()["sector"]["nombre"] == "Terraza"
+    assert respuesta.status_code == 409
+    assert respuesta.json() == {"detalle": "Ya existe una mesa con el número 3."}
+    assert _cantidad_mesas(db) == 1
 
 
 def test_crear_mesa_en_un_sector_deshabilitado_responde_409(
@@ -688,7 +689,7 @@ def test_modificar_mesa_con_numero_repetido_responde_409(
     )
 
     assert respuesta.status_code == 409
-    assert respuesta.json() == {"detalle": "La mesa 2 ya existe en el sector Salón principal"}
+    assert respuesta.json() == {"detalle": "Ya existe una mesa con el número 2."}
     assert db.get(Mesa, mesa.id).numero == 1
 
 

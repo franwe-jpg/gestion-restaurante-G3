@@ -33,7 +33,8 @@ export function useDialogosDelSalon(recargarSectores: () => void) {
     destino: 'mesas' | 'mozos' | 'chefs',
   ) => {
     dialogo.setAbierto(false);
-    setPestania(destino);
+    // Las mesas se ven dentro de la pestaña «Sectores y mesas».
+    setPestania(destino === 'mesas' ? 'sectores' : destino);
     setRefrescos((previos) => ({ ...previos, [destino]: previos[destino] + 1 }));
   };
 

@@ -40,7 +40,7 @@ def test_check_rechaza_valores_no_positivos(campo: str, db: Session, fabrica_sec
     db.rollback()
 
 
-# CA 3: numero unico dentro del sector
+# CA 3: numero unico en todo el restaurante
 def test_unicidad_del_numero_por_sector(db: Session, fabrica_sector) -> None:
     sector = fabrica_sector()
     db.add(_mesa(sector.id, numero=3))
@@ -52,12 +52,15 @@ def test_unicidad_del_numero_por_sector(db: Session, fabrica_sector) -> None:
     db.rollback()
 
 
-# CA 3, limite: el mismo numero puede repetirse en otro sector
-def test_mismo_numero_en_otro_sector_es_valido(db: Session, fabrica_sector) -> None:
+# CA 3, limite: el mismo numero tampoco se repite en otro sector
+def test_mismo_numero_en_otro_sector_viola_la_unicidad(db: Session, fabrica_sector) -> None:
     salon = fabrica_sector("Salón principal")
     terraza = fabrica_sector("Terraza")
     db.add(_mesa(salon.id, numero=3))
-    db.add(_mesa(terraza.id, numero=3))
     db.commit()
 
-    assert len(db.scalars(select(Mesa)).all()) == 2
+    db.add(_mesa(terraza.id, numero=3))
+    with pytest.raises(IntegrityError):
+        db.commit()
+    db.rollback()
+    assert len(db.scalars(select(Mesa)).all()) == 1

@@ -6,6 +6,9 @@ export interface ComandaResumen {
   mozo_id: number | null;
   estado: EstadoComanda;
   fecha_hora: string;
+  /** Solo en el listado: número de la mesa (M3) y si la comanda ya tiene factura (M6). */
+  mesa_numero?: number | null;
+  facturada?: boolean;
 }
 export interface DetalleComandaCrear {
   producto_id: number | null;
@@ -48,10 +51,6 @@ export interface FiltroComandas {
 /** M4 A02 operation metadata; does not alter the shared detail output. */
 export interface DetallePendiente extends DetalleComandaCrear {
   id: number;
-}
-export interface PendientesComanda {
-  comanda_id: number;
-  pendientes: DetallePendiente[];
 }
 /** HU-M4-08: entrega por cantidad de cada línea; el estado lo deriva el servidor. */
 export interface DetalleEntrega extends DetallePendiente {

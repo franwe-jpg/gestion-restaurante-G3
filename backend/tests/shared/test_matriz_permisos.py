@@ -122,6 +122,7 @@ _filas(
         "/medios-de-pago",
         "/facturas",
         "/facturas/previsualizar",
+        "/facturas/comandas-por-facturar",
         "/facturas/1",
         "/comprobantes/F-1",
         "/comprobantes/F-1/pdf",
@@ -289,7 +290,12 @@ def test_el_usuario_con_mozo_y_chef_recibe_la_union_de_permisos(
 
 # --- Completitud (P5) ---
 
-PUBLICAS = {("POST", f"{API_PREFIX}/sesion"), ("GET", f"{API_PREFIX}/salud")}
+PUBLICAS = {
+    ("POST", f"{API_PREFIX}/sesion"),
+    ("GET", f"{API_PREFIX}/salud"),
+    ("GET", f"{API_PREFIX}/carta/publica"),  # carta para el cliente (EXT-01)
+    ("GET", f"{API_PREFIX}/carta/publica/pdf"),
+}
 SOLO_SESION = {
     ("GET", f"{API_PREFIX}/sesion"),
     ("DELETE", f"{API_PREFIX}/sesion"),

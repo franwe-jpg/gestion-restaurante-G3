@@ -29,10 +29,9 @@ def eliminar(db: Session, mesa: Mesa) -> None:
     db.delete(mesa)
 
 
-def existe_numero_en_sector(
-    db: Session, sector_id: int, numero: int, excluir_id: int | None = None
-) -> bool:
-    consulta = select(Mesa.id).where(Mesa.sector_id == sector_id, Mesa.numero == numero)
+def existe_numero_mesa(db: Session, numero: int, excluir_id: int | None = None) -> bool:
+    """Indica si otra mesa del restaurante ya usa `numero`; el número es único en todo el local."""
+    consulta = select(Mesa.id).where(Mesa.numero == numero)
     if excluir_id is not None:
         consulta = consulta.where(Mesa.id != excluir_id)
     return db.scalar(consulta.limit(1)) is not None
@@ -65,6 +64,14 @@ def contar_mesas_del_sector(db: Session, sector_id: int) -> int:
     """Cuenta las mesas del sector sin cargarlas (HU-M3-03)."""
     consulta = select(func.count()).select_from(Mesa).where(Mesa.sector_id == sector_id)
     return db.scalar(consulta) or 0
+
+
+def numeros_de_mesas(db: Session, mesa_ids: list[int]) -> dict[int, int]:
+    """Número de cada mesa pedida, en una sola consulta; solo lectura."""
+    if not mesa_ids:
+        return {}
+    consulta = select(Mesa.id, Mesa.numero).where(Mesa.id.in_(mesa_ids))
+    return {mesa_id: numero for mesa_id, numero in db.execute(consulta)}
 
 
 def listar_mesas(

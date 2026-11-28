@@ -38,6 +38,16 @@ export interface DetalleFactura {
 }
 
 // HU-M6-01: vista previa de la factura de una comanda cerrada; no guarda nada.
+/** Comanda elegible en «Facturar comanda»: CERRADA sin factura o ABIERTA (se cierra al continuar). */
+export interface ComandaPorFacturar {
+  comanda_id: number;
+  estado: 'ABIERTA' | 'CERRADA';
+  mesa_id: number;
+  mesa_numero: number;
+  sector: string;
+  total: string;
+}
+
 export interface FacturaPrevia {
   comanda_id: number;
   fecha_emision: string;

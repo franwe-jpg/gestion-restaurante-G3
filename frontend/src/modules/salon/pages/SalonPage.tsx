@@ -9,7 +9,7 @@ import { useSectoresDelSalon } from '../components/useSectoresDelSalon';
 import type { Mesa, Mozo, Chef } from '../types';
 
 const TITULO = 'Salón, Mozos y Chefs';
-const DESCRIPCION = 'Mapa de mesas, distribución de sectores y gestión de mozos y chefs.';
+const DESCRIPCION = 'Sectores y mesas del local, y gestión de mozos y chefs.';
 
 type Dialogos = ReturnType<typeof useDialogosDelSalon>;
 

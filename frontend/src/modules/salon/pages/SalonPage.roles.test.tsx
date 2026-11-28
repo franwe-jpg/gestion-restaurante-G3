@@ -89,8 +89,7 @@ describe('Salón: el encargado gestiona todo', () => {
 
     expect(screen.getByRole('heading', { name: 'Salón, Mozos y Chefs' })).toBeInTheDocument();
     expect(screen.getAllByRole('tab').map((pestana) => pestana.textContent)).toEqual([
-      'Sectores',
-      'Mesas',
+      'Sectores y mesas',
       'Mozos',
       'Chefs',
     ]);
@@ -198,12 +197,11 @@ describe('Salón: el encargado crea mozos', () => {
 describe('Salón: el mozo solo consulta sectores y mesas', () => {
   beforeEach(() => usarRoles(['MOZO']));
 
-  it('ve solo las pestañas Sectores y Mesas y ninguna alta', async () => {
+  it('ve solo la pestaña «Sectores y mesas» y ninguna alta', async () => {
     render(<SalonPage />);
 
     expect(screen.getAllByRole('tab').map((pestana) => pestana.textContent)).toEqual([
-      'Sectores',
-      'Mesas',
+      'Sectores y mesas',
     ]);
     expect(screen.queryByRole('tab', { name: 'Mozos' })).not.toBeInTheDocument();
     expect(screen.queryByRole('tab', { name: 'Chefs' })).not.toBeInTheDocument();
@@ -219,7 +217,7 @@ describe('Salón: el mozo solo consulta sectores y mesas', () => {
 
     expect(screen.queryByRole('button', { name: /Editar|Eliminar/ })).not.toBeInTheDocument();
     expect(screen.queryByRole('columnheader', { name: 'Acciones' })).not.toBeInTheDocument();
-    fireEvent.click(screen.getByRole('tab', { name: 'Mesas' }));
+    fireEvent.click(screen.getByRole('button', { name: /Salón principal/, expanded: false }));
     expect((await screen.findAllByText('Libre')).length).toBeGreaterThan(0);
     expect(screen.queryByRole('button', { name: /Editar|Eliminar/ })).not.toBeInTheDocument();
   });
@@ -230,7 +228,9 @@ describe('Salón: el mozo opera comandas y no ve la gestión', () => {
 
   it('puede abrir una comanda desde una mesa libre (opera comandas)', async () => {
     render(<SalonPage />);
-    fireEvent.click(screen.getByRole('tab', { name: 'Mesas' }));
+    fireEvent.click(
+      await screen.findByRole('button', { name: /Salón principal/, expanded: false }),
+    );
 
     fireEvent.click(await screen.findByRole('button', { name: 'Abrir comanda en la mesa 1' }));
 

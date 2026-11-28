@@ -89,7 +89,7 @@ describe('DetalleDeMesaDialog', () => {
     expect(within(dialogo).getByText('Total a pagar').parentElement).toHaveTextContent('29.200');
     expect(within(dialogo).getByRole('link', { name: 'Ver comanda' })).toHaveAttribute(
       'href',
-      '/atencion',
+      '/atencion?verComanda=128',
     );
   });
 

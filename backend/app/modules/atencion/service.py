@@ -17,6 +17,7 @@ from app.modules.atencion.schemas import (
     ClienteModificar,
     ClienteNuevo,
     ClienteSalida,
+    ComandaListado,
     ComandaModificar,
     DetalleEntrega,
     DetallePendiente,
@@ -29,7 +30,6 @@ from app.modules.atencion.schemas import (
 )
 from app.shared.contratos.comanda import (
     ComandaCrear,
-    ComandaResumen,
     ComandaSalida,
     DetalleComandaCrear,
     DetalleComandaSalida,
@@ -77,15 +77,6 @@ class ComandaAbiertaError(ReglaDeNegocioError):
     def __init__(self, comanda_id: int) -> None:
         self.comanda_id = comanda_id
         super().__init__("An ABIERTA Comanda already exists for this Mesa")
-
-
-class EntregasPendientesError(ReglaDeNegocioError):
-    """A02 metadata without changing the shared order output contract."""
-
-    def __init__(self, datos: PendientesComanda) -> None:
-        self.comanda_id = datos.comanda_id
-        self.pendientes = datos.pendientes
-        super().__init__("La comanda tiene productos pendientes de entrega")
 
 
 def consultar_pendientes(db: Session, comanda_id: int) -> PendientesComanda:
@@ -185,6 +176,10 @@ def _rechazar_listo(db: Session, comanda_id: int, detalle_id: int, cantidad: int
         raise DatosInvalidosError(
             f"La cantidad lista no puede superar la cantidad pedida ({detalle.cantidad})"
         )
+    if cantidad < detalle.cantidad_entregada:
+        raise ReglaDeNegocioError(
+            f"La cantidad lista no puede ser menor que la entregada ({detalle.cantidad_entregada})"
+        )
     raise ReglaDeNegocioError("El detalle cambió; vuelva a consultar las entregas")
 
 
@@ -278,21 +273,34 @@ def _cotizar(
     return DetalleComandaSalida.model_validate(valores)
 
 
+def _facturadas_y_mesas(db: Session, comandas: list) -> tuple[set[int], dict[int, int]]:
+    """Una consulta a M6 (facturadas) y una a M3 (números de mesa) por página."""
+    pagos = import_module("app.modules.pagos.service")
+    adaptadores = import_module("app.modules.atencion.adaptadores")
+    facturadas = pagos.ids_facturadas(db, [c.id for c in comandas])
+    numeros = adaptadores.numeros_de_mesas(db, sorted({c.mesa_id for c in comandas}))
+    return facturadas, numeros
+
+
 def listar_comandas(
     db: Session,
     parametros: ParametrosPaginacion,
     mesa_id: int | None = None,
     estado: EstadoComanda | None = None,
-) -> Pagina[ComandaResumen]:
+) -> Pagina[ComandaListado]:
+    """Página de comandas con el número de mesa y si cada una ya tiene factura (sin N+1)."""
     comandas, total = repository.listar_comandas(db, parametros, mesa_id, estado)
+    facturadas, numeros = _facturadas_y_mesas(db, comandas)
     return Pagina(
         items=[
-            ComandaResumen(
+            ComandaListado(
                 id=comanda.id,
                 mesa_id=comanda.mesa_id,
                 mozo_id=comanda.mozo_id,
                 estado=EstadoComanda(comanda.estado),
                 fecha_hora=comanda.fecha_hora,
+                mesa_numero=numeros.get(comanda.mesa_id),
+                facturada=comanda.id in facturadas,
             )
             for comanda in comandas
         ],
@@ -339,16 +347,18 @@ def _grupo_reporte(fila: tuple[str, str, int, Decimal]) -> GrupoReporteComandas:
 
 
 def cerrar_comanda(db: Session, comanda_id: int, mesas: MesasPort) -> ComandaSalida:
-    """ABIERTA -> CERRADA and frees its mesa in the same transaction (HU-M4-09)."""
+    """ABIERTA -> CERRADA y libera su mesa en la misma transacción (HU-M4-09).
+
+    Cerrar da por servido todo lo pedido: en la misma transacción deja todas las líneas
+    listas y entregadas (`cantidad_lista = cantidad_entregada = cantidad`, ENTREGADO).
+    """
     comanda = repository.obtener_comanda(db, comanda_id)
     if comanda is None:
         raise NoEncontradoError(f"La comanda {comanda_id} no existe")
     if comanda.estado != EstadoComanda.ABIERTA:
         raise ReglaDeNegocioError("Solo se puede cerrar una comanda ABIERTA")
-    pendientes = consultar_pendientes(db, comanda_id)
-    if pendientes.pendientes:
-        raise EntregasPendientesError(pendientes)
     try:
+        repository.completar_entregas(db, comanda_id)
         comanda.estado = EstadoComanda.CERRADA
         mesas.liberar(db, comanda.mesa_id)
         salida = ComandaSalida.model_validate(comanda, from_attributes=True)
@@ -357,6 +367,32 @@ def cerrar_comanda(db: Session, comanda_id: int, mesas: MesasPort) -> ComandaSal
         db.rollback()
         raise
     return salida
+
+
+@dataclass(frozen=True)
+class ComandaSinFacturar:
+    """Comanda ABIERTA o CERRADA que M6 todavía no facturó, con su total."""
+
+    id: int
+    estado: EstadoComanda
+    mesa_id: int
+    total: Decimal
+
+
+def listar_comandas_sin_facturar(db: Session, facturadas: set[int]) -> list[ComandaSinFacturar]:
+    """ABIERTA y CERRADA cuyo id no está en `facturadas` (lo decide M6); ANULADA nunca."""
+    filas = repository.listar_por_estados(db, (EstadoComanda.ABIERTA, EstadoComanda.CERRADA))
+    pendientes = [fila for fila in filas if fila[0] not in facturadas]
+    totales = repository.sumar_totales(db, [fila[0] for fila in pendientes])
+    return [
+        ComandaSinFacturar(
+            id=comanda_id,
+            estado=EstadoComanda(estado),
+            mesa_id=mesa_id,
+            total=totales.get(comanda_id, Decimal("0.00")),
+        )
+        for comanda_id, estado, mesa_id in pendientes
+    ]
 
 
 def anular_comanda(db: Session, comanda_id: int, mesas: MesasPort) -> ComandaSalida:
@@ -454,12 +490,14 @@ def modificar_comanda(
 
 
 def reabrir_comanda(db: Session, comanda_id: int, mesas: MesasPort) -> ComandaSalida:
-    """CERRADA -> ABIERTA y vuelve a ocupar su mesa en la misma transacción."""
+    """CERRADA -> ABIERTA y vuelve a ocupar su mesa; una comanda facturada no se reabre."""
     comanda = repository.obtener_comanda(db, comanda_id)
     if comanda is None:
         raise NoEncontradoError(f"La comanda {comanda_id} no existe")
     if comanda.estado != EstadoComanda.CERRADA:
         raise ReglaDeNegocioError("Solo se puede reabrir una comanda CERRADA")
+    if _obtener_consulta_facturacion()(db, comanda_id):
+        raise ReglaDeNegocioError("No se puede reabrir una comanda facturada")
     abierta = repository.obtener_abierta_por_mesa(db, comanda.mesa_id)
     if abierta is not None:
         raise ReglaDeNegocioError(f"La mesa {comanda.mesa_id} ya tiene una comanda ABIERTA")

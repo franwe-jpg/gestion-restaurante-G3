@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react';
+import { render, screen, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -43,12 +43,33 @@ describe('rutas sin sesión', () => {
     expect(fetchMock).not.toHaveBeenCalled();
   });
 
+  it('/carta es pública: se ve sin sesión, sin menú lateral y sin ir a /login', async () => {
+    sinSesion();
+    fetchMock.mockResolvedValue({
+      ok: true,
+      status: 200,
+      statusText: 'OK',
+      json: () => Promise.resolve([]),
+    } as Response);
+    renderizar('/carta');
+
+    expect(
+      await screen.findByText('La carta no tiene productos disponibles por el momento.'),
+    ).toBeInTheDocument();
+    expect(screen.getByRole('heading', { level: 1, name: 'Fogón del Valle' })).toBeInTheDocument();
+    expect(screen.queryByRole('heading', { name: 'Ingresá al sistema' })).toBeNull();
+    expect(screen.queryByRole('navigation', { name: 'Módulos del restaurante' })).toBeNull();
+    expect(screen.queryByRole('navigation', { name: 'Documentos del proyecto' })).toBeNull();
+    expect(urlsPedidas()).toEqual([expect.stringContaining('/api/v1/carta/publica')]);
+  });
+
   it('/login se muestra fuera del menú lateral y del encabezado', () => {
     sinSesion();
     renderizar('/login');
 
     expect(screen.getByRole('button', { name: 'Ingresar' })).toBeInTheDocument();
     expect(screen.queryByRole('banner')).toBeNull();
+    expect(screen.getByRole('contentinfo')).toHaveTextContent('© 2026 Fogón del Valle');
   });
 
   it('con sesión, /login lleva al inicio', () => {
@@ -56,6 +77,7 @@ describe('rutas sin sesión', () => {
     renderizar('/login');
 
     expect(screen.getByRole('heading', { name: 'Panel de Administración' })).toBeInTheDocument();
+    expect(screen.getByRole('navigation', { name: 'Documentos del proyecto' })).toBeInTheDocument();
   });
 });
 
@@ -95,6 +117,21 @@ describe('rutas por rol', () => {
 
     expect(screen.getByRole('heading', { name: 'Reportes' })).toBeInTheDocument();
   });
+
+  it.each([['MOZO'], ['CHEF']] as const)(
+    'el %s entra a Inicio (/) y lo ve en el menú',
+    async (rol) => {
+      usarRoles([rol]);
+      renderizar('/');
+
+      expect(
+        await screen.findByRole('heading', { name: 'Panel de Administración' }),
+      ).toBeInTheDocument();
+      const menu = screen.getByRole('navigation', { name: 'Módulos del restaurante' });
+      expect(within(menu).getByRole('link', { name: 'Inicio' })).toHaveAttribute('href', '/');
+      expect(screen.getByRole('heading', { name: 'Carta' })).toBeInTheDocument();
+    },
+  );
 
   it('el mozo entra a /pagos', async () => {
     usarRoles(['MOZO']);

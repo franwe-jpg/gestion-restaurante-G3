@@ -11,6 +11,7 @@ import type {
   ReporteProductosMasVendidos,
   Seccion,
   SeccionCarta,
+  SeccionCartaPublica,
   SeccionCrear,
   SeccionListado,
   SeccionModificar,
@@ -153,4 +154,9 @@ export function descargarReportePdf(
   return clienteHttp.obtenerArchivo(
     `/reportes/productos-mas-vendidos/pdf?${consultaPeriodo(fechaDesde, fechaHasta)}`,
   );
+}
+
+/** Carta para el cliente (EXT-01): ruta pública, funciona sin sesión. */
+export function obtenerCartaPublica(): Promise<RespuestaApi<SeccionCartaPublica[]>> {
+  return clienteHttp.get<SeccionCartaPublica[]>('/carta/publica');
 }

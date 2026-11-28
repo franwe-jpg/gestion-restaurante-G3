@@ -1,15 +1,23 @@
-import { fireEvent, render as renderizar, screen, within } from '@testing-library/react';
+import { fireEvent, render as renderizar, screen, waitFor, within } from '@testing-library/react';
 import type { ReactElement } from 'react';
-import { MemoryRouter } from 'react-router-dom';
+import { MemoryRouter, useLocation } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import * as api from './api';
 import { MapaDelLocal } from './MapaDelLocal';
 import type { MesaDelMapa } from './types';
+import type { PermisosDelMapa } from './useElegirMesaDelMapa';
+
+const PERMISOS_COMPLETOS: PermisosDelMapa = {
+  puedeOperarComandas: true,
+  puedeVerComandas: true,
+  puedeFacturar: true,
+};
 
 vi.mock('./api', () => ({
   obtenerMapaDelLocal: vi.fn(),
   obtenerComandaAbierta: vi.fn(),
+  obtenerIdComandaAbierta: vi.fn(),
   obtenerCliente: vi.fn(),
   obtenerCajaDelDia: vi.fn(),
   hoyLocal: () => '2026-11-09',
@@ -173,6 +181,128 @@ describe('MapaDelLocal', () => {
     fireEvent.click(within(dialogo).getByRole('button', { name: 'Cerrar modal' }));
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
     expect(mesaDelPlano('Mesa 2, Salón, ocupada')).toHaveAttribute('data-seleccionada', 'false');
+  });
+
+  describe('con permisos de comandas y pagos', () => {
+    function Ubicacion() {
+      const ubicacion = useLocation();
+      return <p data-testid="ubicacion">{ubicacion.pathname + ubicacion.search}</p>;
+    }
+
+    function renderConPermisos(permisos: PermisosDelMapa = PERMISOS_COMPLETOS) {
+      renderizar(
+        <MemoryRouter initialEntries={['/']}>
+          <MapaDelLocal {...permisos} />
+          <Ubicacion />
+        </MemoryRouter>,
+      );
+    }
+
+    async function elegirOcupada() {
+      await screen.findByRole('heading', { name: 'Salón' });
+      fireEvent.click(mesaDelPlano('Mesa 2, Salón, ocupada'));
+      return screen.findByRole('dialog', { name: 'Mesa 2 · Comanda #128' });
+    }
+
+    beforeEach(() => {
+      vi.mocked(api.obtenerIdComandaAbierta).mockResolvedValue({ exito: true, datos: 128 });
+      vi.mocked(api.obtenerComandaAbierta).mockReturnValue(new Promise(() => undefined));
+    });
+
+    it('una mesa ocupada ofrece «Entregas y servicio» y «Cerrar y facturar» antes de navegar', async () => {
+      renderConPermisos();
+
+      const dialogo = await elegirOcupada();
+
+      expect(api.obtenerIdComandaAbierta).toHaveBeenCalledWith(2);
+      expect(within(dialogo).getByRole('button', { name: /Entregas y servicio/ })).toBeEnabled();
+      expect(within(dialogo).getByRole('button', { name: /Cerrar y facturar/ })).toBeEnabled();
+      expect(screen.getByTestId('ubicacion')).toHaveTextContent(/^\/$/);
+      expect(mesaDelPlano('Mesa 2, Salón, ocupada')).toHaveAttribute('data-seleccionada', 'true');
+    });
+
+    it('«Entregas y servicio» abre la comanda en Atención (?verComanda=<id>)', async () => {
+      renderConPermisos();
+      const dialogo = await elegirOcupada();
+
+      fireEvent.click(within(dialogo).getByRole('button', { name: /Entregas y servicio/ }));
+
+      expect(screen.getByTestId('ubicacion')).toHaveTextContent('/atencion?verComanda=128');
+    });
+
+    it('«Ver detalle» cambia las opciones por el detalle de la mesa', async () => {
+      renderConPermisos();
+      const dialogo = await elegirOcupada();
+
+      fireEvent.click(within(dialogo).getByRole('button', { name: 'Ver detalle' }));
+
+      expect(await screen.findByRole('dialog', { name: 'Mesa 2' })).toBeInTheDocument();
+      expect(screen.queryByRole('dialog', { name: /Comanda #128/ })).not.toBeInTheDocument();
+    });
+
+    it('sin permiso de pagos solo ofrece «Entregas y servicio» y «Ver detalle»', async () => {
+      renderConPermisos({ puedeOperarComandas: true, puedeVerComandas: true });
+      const dialogo = await elegirOcupada();
+
+      expect(within(dialogo).queryByRole('button', { name: /Cerrar y facturar/ })).toBeNull();
+      expect(within(dialogo).getByRole('button', { name: 'Ver detalle' })).toBeInTheDocument();
+    });
+
+    it('con pagos pero sin operar comandas no hay opciones: va directo a la comanda', async () => {
+      renderConPermisos({ puedeFacturar: true, puedeVerComandas: true });
+      await screen.findByRole('heading', { name: 'Salón' });
+
+      fireEvent.click(mesaDelPlano('Mesa 2, Salón, ocupada'));
+
+      await waitFor(() =>
+        expect(screen.getByTestId('ubicacion')).toHaveTextContent('/atencion?verComanda=128'),
+      );
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    });
+
+    it('con solo ver comandas va directo a la comanda, sin opciones', async () => {
+      renderConPermisos({ puedeVerComandas: true });
+      await screen.findByRole('heading', { name: 'Salón' });
+
+      fireEvent.click(mesaDelPlano('Mesa 2, Salón, ocupada'));
+
+      await waitFor(() =>
+        expect(screen.getByTestId('ubicacion')).toHaveTextContent('/atencion?verComanda=128'),
+      );
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    });
+
+    it('una mesa libre abre «Nueva comanda» con la mesa elegida (?mesa=<id>)', async () => {
+      renderConPermisos();
+      await screen.findByRole('heading', { name: 'Salón' });
+
+      fireEvent.click(mesaDelPlano('Mesa 1, Salón, libre'));
+
+      expect(screen.getByTestId('ubicacion')).toHaveTextContent('/atencion?mesa=1');
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    });
+
+    it('si la mesa ocupada ya no tiene comanda abierta, abre el detalle', async () => {
+      vi.mocked(api.obtenerIdComandaAbierta).mockResolvedValue({ exito: true, datos: null });
+      renderConPermisos();
+      await screen.findByRole('heading', { name: 'Salón' });
+
+      fireEvent.click(mesaDelPlano('Mesa 2, Salón, ocupada'));
+
+      expect(await screen.findByRole('dialog', { name: 'Mesa 2' })).toBeInTheDocument();
+      expect(screen.getByTestId('ubicacion')).toHaveTextContent(/^\/$/);
+    });
+
+    it('una mesa con reserva sigue abriendo su detalle', async () => {
+      vi.mocked(api.obtenerCliente).mockReturnValue(new Promise(() => undefined));
+      renderConPermisos();
+      await screen.findByRole('heading', { name: 'Salón' });
+
+      fireEvent.click(mesaDelPlano('Mesa 3, Terraza, libre con reserva a las 20:30'));
+
+      expect(screen.getByRole('dialog')).toBeInTheDocument();
+      expect(screen.getByTestId('ubicacion')).toHaveTextContent(/^\/$/);
+    });
   });
 
   it('muestra la leyenda de estados', async () => {

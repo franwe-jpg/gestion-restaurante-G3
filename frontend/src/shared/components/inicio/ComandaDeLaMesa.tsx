@@ -67,7 +67,10 @@ function DetalleDeComanda({ comanda }: { comanda: ComandaDeMesa }) {
           {formatearMoneda(comanda.total)}
         </span>
       </div>
-      <Link to="/atencion" className={`${ESTILO_ENLACE_BOTON} ${ENLACE_SECUNDARIO} w-full`}>
+      <Link
+        to={`/atencion?verComanda=${comanda.id}`}
+        className={`${ESTILO_ENLACE_BOTON} ${ENLACE_SECUNDARIO} w-full`}
+      >
         Ver comanda
       </Link>
     </div>

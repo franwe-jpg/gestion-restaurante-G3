@@ -11,6 +11,7 @@ from app.modules.pagos import service
 from app.modules.pagos.schemas import (
     CajaDelDiaSalida,
     CobroCrear,
+    ComandaPorFacturar,
     ComprobanteSalida,
     FacturaCrear,
     FacturaPrevia,
@@ -68,6 +69,11 @@ def listar_facturas(
     db: Sesion, filtro: Annotated[ParametrosPaginacion, Query()]
 ) -> Pagina[FacturaResumenSalida]:
     return service.listar_facturas(db, filtro)
+
+
+@router.get("/facturas/comandas-por-facturar", dependencies=[requiere(Permiso.PAGOS_OPERAR)])
+def listar_comandas_por_facturar(db: Sesion) -> list[ComandaPorFacturar]:
+    return service.listar_comandas_por_facturar(db)
 
 
 @router.get("/facturas/previsualizar", dependencies=[requiere(Permiso.PAGOS_OPERAR)])

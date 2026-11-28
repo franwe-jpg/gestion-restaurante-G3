@@ -17,6 +17,7 @@ from app.modules.pagos.schemas import (
     CajaDelDiaSalida,
     CobradoPorMedio,
     CobroCrear,
+    ComandaPorFacturar,
     ComprobanteSalida,
     DetalleFacturaSalida,
     FacturaCrear,
@@ -31,6 +32,7 @@ from app.modules.pagos.schemas import (
     ResumenRecaudacion,
 )
 from app.modules.productos import service as productos_service
+from app.modules.salon import service as salon_service
 from app.shared.contratos.comanda import ComandaSalida, DetalleComandaSalida, EstadoComanda
 from app.shared.excepciones import DatosInvalidosError, NoEncontradoError, ReglaDeNegocioError
 from app.shared.models import Estado
@@ -146,6 +148,11 @@ def _a_detalle_factura(
     )
 
 
+def ids_facturadas(db: Session, comanda_ids: list[int]) -> set[int]:
+    """Cuáles de las comandas tienen factura (para el listado de M4, sin N+1)."""
+    return repository.comandas_facturadas_entre(db, comanda_ids)
+
+
 def esta_facturada(db: Session, comanda_id: int) -> bool:
     """Indica si existe una factura asociada a la Comanda, sin importar su estado."""
     return repository.existe_factura_de_comanda(db, comanda_id)
@@ -160,6 +167,30 @@ def _preparar_detalles(db: Session, comanda_id: int) -> list[DetalleFactura]:
         raise ReglaDeNegocioError(MENSAJE_YA_FACTURADA)
     productos, menus = _nombres_de_la_comanda(db, comanda)
     return [_a_detalle_factura(linea, productos, menus) for linea in comanda.detalles]
+
+
+def listar_comandas_por_facturar(db: Session) -> list[ComandaPorFacturar]:
+    """Comandas para «Facturar comanda»: CERRADA sin factura primero, después las ABIERTA.
+
+    Excluye las ANULADA y las ya facturadas. La mesa se informa con su número y sector (M3).
+    """
+    comandas = atencion_service.listar_comandas_sin_facturar(
+        db, repository.listar_ids_comandas_facturadas(db)
+    )
+    mesa_ids = {comanda.mesa_id for comanda in comandas}
+    mesas = {mesa_id: salon_service.obtener_mesa(db, mesa_id) for mesa_id in mesa_ids}
+    ordenadas = sorted(comandas, key=lambda c: (c.estado != EstadoComanda.CERRADA, -c.id))
+    return [
+        ComandaPorFacturar(
+            comanda_id=comanda.id,
+            estado=comanda.estado,
+            mesa_id=comanda.mesa_id,
+            mesa_numero=mesas[comanda.mesa_id].numero,
+            sector=mesas[comanda.mesa_id].sector.nombre,
+            total=comanda.total,
+        )
+        for comanda in ordenadas
+    ]
 
 
 def previsualizar_factura(db: Session, comanda_id: int) -> FacturaPrevia:

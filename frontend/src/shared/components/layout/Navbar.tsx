@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
 import { Menu, PanelLeftClose, PanelLeftOpen } from 'lucide-react';
+import { NOMBRE_RESTAURANTE } from '../../marca';
 
 export interface NavbarProps {
   titulo?: string;
@@ -49,7 +50,7 @@ export function Navbar({
 
         <p aria-live="polite" className="min-w-0 truncate text-sm font-medium text-slate-800">
           <span className="mr-2 hidden text-slate-400 sm:inline" aria-hidden="true">
-            GastroAdmin /
+            {NOMBRE_RESTAURANTE} /
           </span>
           {titulo}
         </p>

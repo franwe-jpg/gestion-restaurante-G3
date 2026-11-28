@@ -85,9 +85,14 @@ def _validar_sector_habilitado(db: Session, sector_id: int) -> Sector:
     return sector
 
 
-def _validar_numero_libre(db: Session, sector: Sector, numero: int) -> None:
-    if repository.existe_numero_en_sector(db, sector.id, numero):
-        raise ReglaDeNegocioError(f"La mesa {numero} ya existe en el sector {sector.nombre}")
+def _numero_repetido(numero: int) -> ReglaDeNegocioError:
+    return ReglaDeNegocioError(f"Ya existe una mesa con el número {numero}.")
+
+
+def _validar_numero_libre(db: Session, numero: int, excluir_id: int | None = None) -> None:
+    """El número de mesa es único en todo el restaurante, no solo dentro del sector."""
+    if repository.existe_numero_mesa(db, numero, excluir_id):
+        raise _numero_repetido(numero)
 
 
 def _guardar_mesa(db: Session, datos: MesaCrear, sector: Sector) -> Mesa:
@@ -97,13 +102,12 @@ def _guardar_mesa(db: Session, datos: MesaCrear, sector: Sector) -> Mesa:
         sector_id=sector.id,
         estado=EstadoMesa.LIBRE,
     )
-    mensaje = f"La mesa {datos.numero} ya existe en el sector {sector.nombre}"
     try:
         repository.agregar(db, mesa)
         db.commit()
     except IntegrityError as error:
         db.rollback()
-        raise ReglaDeNegocioError(mensaje) from error
+        raise _numero_repetido(datos.numero) from error
     return mesa
 
 
@@ -119,7 +123,7 @@ def _a_salida(mesa: Mesa, sector: Sector) -> MesaSalida:
 
 def crear_mesa(db: Session, datos: MesaCrear) -> MesaSalida:
     sector = _validar_sector_habilitado(db, datos.sector_id)
-    _validar_numero_libre(db, sector, datos.numero)
+    _validar_numero_libre(db, datos.numero)
     return _a_salida(_guardar_mesa(db, datos, sector), sector)
 
 
@@ -129,8 +133,7 @@ def modificar_mesa(db: Session, mesa_id: int, datos: MesaModificar) -> MesaSalid
     if mesa is None:
         raise NoEncontradoError(f"La mesa {mesa_id} no existe")
     sector = _validar_sector_habilitado(db, datos.sector_id)
-    if repository.existe_numero_en_sector(db, sector.id, datos.numero, mesa.id):
-        raise ReglaDeNegocioError(f"La mesa {datos.numero} ya existe en el sector {sector.nombre}")
+    _validar_numero_libre(db, datos.numero, mesa.id)
     mesa.numero = datos.numero
     mesa.capacidad = datos.capacidad
     mesa.sector_id = sector.id
@@ -138,9 +141,7 @@ def modificar_mesa(db: Session, mesa_id: int, datos: MesaModificar) -> MesaSalid
         db.commit()
     except IntegrityError as error:
         db.rollback()
-        raise ReglaDeNegocioError(
-            f"La mesa {datos.numero} ya existe en el sector {sector.nombre}"
-        ) from error
+        raise _numero_repetido(datos.numero) from error
     return _a_salida(mesa, sector)
 
 
@@ -212,6 +213,11 @@ def dar_de_baja_sector(db: Session, sector_id: int) -> SectorSalida:
     sector.estado = Estado.DESHABILITADO
     db.commit()
     return SectorSalida.model_validate(sector)
+
+
+def numeros_de_mesas(db: Session, mesa_ids: list[int]) -> dict[int, int]:
+    """Número de cada mesa por id, para listados de otros módulos (M4); sin modificar datos."""
+    return repository.numeros_de_mesas(db, mesa_ids)
 
 
 def listar_mesas(db: Session, parametros: ParametrosPaginacion) -> Pagina[MesaSalida]:

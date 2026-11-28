@@ -2,12 +2,10 @@ export type Tema = 'claro' | 'oscuro';
 
 const CLAVE_TEMA = 'gestion-restaurante.tema';
 
-/** Preferencia guardada o, si no hay, la del sistema. */
+/** Preferencia guardada o, si no hay, el tema claro. */
 export function temaInicial(): Tema {
   try {
-    const guardado = localStorage.getItem(CLAVE_TEMA);
-    if (guardado === 'claro' || guardado === 'oscuro') return guardado;
-    return window.matchMedia?.('(prefers-color-scheme: dark)').matches ? 'oscuro' : 'claro';
+    return localStorage.getItem(CLAVE_TEMA) === 'oscuro' ? 'oscuro' : 'claro';
   } catch {
     return 'claro';
   }

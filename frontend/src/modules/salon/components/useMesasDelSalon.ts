@@ -1,36 +1,38 @@
-import { useState } from 'react';
-
 import { useApi } from '../../../shared/hooks/useApi';
-import { usePaginacion } from '../../../shared/hooks/usePaginacion';
-import type { EstadoPaginacion } from '../../../shared/hooks/usePaginacion';
+import type { RespuestaApi } from '../../../shared/types';
 import { listarMesas } from '../api';
 import type { Mesa } from '../types';
 
-export const LIMITE_MESAS = 50;
+/** Tamaño de cada página pedida al backend (su máximo es 100). */
+export const LIMITE_MESAS = 100;
 
-/** Listado paginado de mesas con su sector (HU-M3-08). `refresco` fuerza otra consulta. */
+/** Recorre las páginas de `GET /mesas` hasta traer todas: cada sector muestra todas sus mesas. */
+export async function listarTodasLasMesas(): Promise<RespuestaApi<Mesa[]>> {
+  const mesas: Mesa[] = [];
+  for (;;) {
+    const respuesta = await listarMesas(LIMITE_MESAS, mesas.length);
+    if (!respuesta.exito || respuesta.datos === null) {
+      return { datos: null, exito: false, error: respuesta.error };
+    }
+    mesas.push(...respuesta.datos.items);
+    if (respuesta.datos.items.length === 0 || mesas.length >= respuesta.datos.total) {
+      return { datos: mesas, exito: true };
+    }
+  }
+}
+
+/** Todas las mesas con su sector (HU-M3-08). `refresco` fuerza otra consulta. */
 export function useMesasDelSalon(refresco = 0): {
   mesas: Mesa[];
   cargando: boolean;
   error: string | null;
   recargar: () => void;
-  paginacion: EstadoPaginacion;
 } {
-  const [total, setTotal] = useState(0);
-  const paginacion = usePaginacion({ total, limite: LIMITE_MESAS });
-  const consulta = useApi(
-    () => listarMesas(LIMITE_MESAS, paginacion.offset),
-    `mesas-${paginacion.offset}-${refresco}`,
-  );
-
-  const totalActual = consulta.datos?.total ?? 0;
-  if (totalActual !== total) setTotal(totalActual);
-
+  const consulta = useApi(listarTodasLasMesas, `mesas-${refresco}`);
   return {
-    mesas: consulta.datos?.items ?? [],
+    mesas: consulta.datos ?? [],
     cargando: consulta.cargando,
     error: consulta.error,
     recargar: consulta.recargar,
-    paginacion,
   };
 }

@@ -28,9 +28,18 @@ const props = {
         mozo_id: 32,
         estado: 'CERRADA' as const,
         fecha_hora: '2026-11-11T12:15:00Z',
+        facturada: true,
+        mesa_numero: 14,
+      },
+      {
+        id: 6,
+        mesa_id: 10,
+        mozo_id: 31,
+        estado: 'ANULADA' as const,
+        fecha_hora: '2026-11-11T12:20:00Z',
       },
     ],
-    total: 3,
+    total: 4,
     limit: 50,
     offset: 0,
   },
@@ -80,14 +89,79 @@ it('sin permiso de operación no ofrece «Cambiar mozo»', () => {
   expect(screen.queryByRole('button', { name: /Cambiar mozo/ })).not.toBeInTheDocument();
 });
 
-it('separa Fecha y Hora en columnas de una sola línea', () => {
+it('junta fecha y hora en «Fecha y hora» y muestra el número real de la mesa', () => {
   render(<ComandasTabla {...props} />);
 
-  expect(screen.getByRole('columnheader', { name: 'Fecha' })).toBeInTheDocument();
-  expect(screen.getByRole('columnheader', { name: 'Hora' })).toBeInTheDocument();
+  expect(screen.getByRole('columnheader', { name: 'Fecha y hora' })).toBeInTheDocument();
+  expect(screen.queryByRole('columnheader', { name: 'Hora' })).toBeNull();
   const fila = screen.getByRole('row', { name: /Comanda #3/ });
-  expect(within(fila).getByText(formatearFecha('2026-11-11T12:00:00Z'))).toBeInTheDocument();
-  expect(within(fila).getByText(formatearHora('2026-11-11T12:00:00Z'))).toBeInTheDocument();
+  const momento = '2026-11-11T12:00:00Z';
+  expect(
+    within(fila).getByText(`${formatearFecha(momento)} ${formatearHora(momento)}`),
+  ).toBeInTheDocument();
+  expect(
+    within(screen.getByRole('row', { name: /Comanda #5/ })).getByText('14'),
+  ).toBeInTheDocument();
+});
+
+it('la columna «Factura» informa Facturada o Sin facturar solo en las CERRADA', () => {
+  render(<ComandasTabla {...props} />);
+
+  const columnas = screen.getAllByRole('columnheader').map((c) => c.textContent);
+  expect(columnas.indexOf('Factura')).toBe(columnas.indexOf('Estado') + 1);
+  expect(
+    within(screen.getByRole('row', { name: /Comanda #4/ })).getByText('Sin facturar'),
+  ).toBeInTheDocument();
+  expect(
+    within(screen.getByRole('row', { name: /Comanda #5/ })).getByText('Facturada'),
+  ).toBeInTheDocument();
+  expect(
+    within(screen.getByRole('row', { name: /Comanda #3/ })).getByText('—'),
+  ).toBeInTheDocument();
+  expect(
+    within(screen.getByRole('row', { name: /Comanda #6/ })).getByText('—'),
+  ).toBeInTheDocument();
+});
+
+it('ABIERTA: «Entregas» y «Cerrar»; CERRADA: «Ver detalle» y «Cobrar»; ANULADA: solo «Ver detalle»', () => {
+  const onCerrar = vi.fn();
+  const onFacturar = vi.fn();
+  render(<ComandasTabla {...props} onCerrar={onCerrar} onFacturar={onFacturar} />);
+
+  fireEvent.click(screen.getByRole('button', { name: 'Cerrar comanda #3' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Cobrar comanda #4' }));
+  expect(onCerrar).toHaveBeenCalledWith(3);
+  expect(onFacturar).toHaveBeenCalledWith(4);
+  expect(screen.getByRole('button', { name: 'Entregas de la comanda #3' })).toBeInTheDocument();
+  expect(screen.getByRole('button', { name: 'Ver detalle de la comanda #4' })).toBeInTheDocument();
+  const anulada = screen.getByRole('row', { name: /Comanda #6/ });
+  expect(
+    within(anulada).getByRole('button', { name: 'Ver detalle de la comanda #6' }),
+  ).toBeInTheDocument();
+  expect(within(anulada).queryByRole('button', { name: /Cobrar|Cerrar comanda/ })).toBeNull();
+});
+
+it('una comanda facturada no se cobra ni se reabre de nuevo', () => {
+  render(<ComandasTabla {...props} />);
+
+  const cobrar = screen.getByRole('button', { name: 'Cobrar comanda #5' });
+  expect(cobrar).toBeDisabled();
+  expect(cobrar).toHaveAttribute('title', 'Ya está facturada');
+  const reabrir = screen.getByRole('button', { name: 'Reabrir comanda #5' });
+  expect(reabrir).toBeDisabled();
+  expect(reabrir).toHaveAttribute('title', 'Ya está facturada');
+  expect(screen.getByRole('button', { name: 'Reabrir comanda #4' })).toBeEnabled();
+});
+
+it('«Cerrar» pide operar comandas y «Cobrar», cobrar', () => {
+  const { unmount } = render(<ComandasTabla {...props} puedeOperar={false} />);
+  expect(screen.queryByRole('button', { name: 'Cerrar comanda #3' })).toBeNull();
+  expect(screen.getByRole('button', { name: 'Cobrar comanda #4' })).toBeInTheDocument();
+  unmount();
+
+  render(<ComandasTabla {...props} puedeFacturar={false} />);
+  expect(screen.getByRole('button', { name: 'Cerrar comanda #3' })).toBeInTheDocument();
+  expect(screen.queryByRole('button', { name: /Cobrar/ })).toBeNull();
 });
 
 it('presenta las acciones secundarias como iconos con title y aria-label', () => {
@@ -108,12 +182,5 @@ it('presenta las acciones secundarias como iconos con title y aria-label', () =>
     'title',
     'Cambiar mozo',
   );
-  expect(screen.getByRole('button', { name: 'Cerrar comanda #3' })).toHaveAttribute(
-    'title',
-    'Cerrar',
-  );
-  expect(screen.getByRole('button', { name: 'Facturar comanda #4' })).toHaveAttribute(
-    'title',
-    'Facturar',
-  );
+  expect(screen.queryByRole('button', { name: /Facturar comanda/ })).toBeNull();
 });

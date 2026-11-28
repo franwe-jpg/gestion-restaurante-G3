@@ -12,6 +12,7 @@ from app.modules.atencion.reporte import TurnoReporte
 from app.modules.atencion.schemas import (
     ClienteModificar,
     ClienteSalida,
+    ComandaListado,
     ComandaModificar,
     ComandaMozoAsignar,
     EntregaDetalle,
@@ -21,7 +22,7 @@ from app.modules.atencion.schemas import (
     PendientesComanda,
     ReporteComandasTicketPromedio,
 )
-from app.shared.contratos.comanda import ComandaCrear, ComandaResumen, ComandaSalida, EstadoComanda
+from app.shared.contratos.comanda import ComandaCrear, ComandaSalida, EstadoComanda
 from app.shared.paginacion import LIMIT_MAXIMO, LIMIT_POR_DEFECTO, Pagina, ParametrosPaginacion
 from app.shared.permisos import Permiso
 from app.shared.seguridad import requiere
@@ -60,7 +61,7 @@ def listar_comandas(
     estado: EstadoComanda | None = None,
     limit: Annotated[int, Query(ge=1, le=LIMIT_MAXIMO)] = LIMIT_POR_DEFECTO,
     offset: Annotated[int, Query(ge=0)] = 0,
-) -> Pagina[ComandaResumen]:
+) -> Pagina[ComandaListado]:
     return service.listar_comandas(
         db, ParametrosPaginacion(limit=limit, offset=offset), mesa_id, estado
     )

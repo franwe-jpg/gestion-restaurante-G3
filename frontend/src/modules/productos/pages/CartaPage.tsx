@@ -4,6 +4,7 @@ import { PageHeader } from '../../../shared/components/PageHeader';
 import { Breadcrumbs } from '../../../shared/components/ui/breadcrumbs';
 import { useApi } from '../../../shared/hooks/useApi';
 import { obtenerCarta } from '../api';
+import { AccionesCarta } from '../../../shared/components/carta/AccionesCarta';
 import { CartaVista } from '../components/CartaVista';
 import { SelectorEstado } from '../components/SelectorEstado';
 import type { FiltroEstado } from '../types';
@@ -21,6 +22,7 @@ export function CartaPage() {
       <PageHeader
         titulo="Carta"
         descripcion="Secciones y productos tal como se muestran al cliente."
+        acciones={<AccionesCarta />}
       />
       <SelectorEstado estado={estado} onCambiar={setEstado} />
       <CartaVista

@@ -5,21 +5,16 @@ from app.modules.atencion.models import Comanda
 from app.shared.contratos.comanda import EstadoEntrega
 
 
-def test_cierre_a02_informa_identidad_de_pendientes_sin_mutar(cliente, db, comanda):
+def test_cierre_entrega_los_pendientes_y_cierra(cliente, db, comanda):
     comanda.detalles[0].estado_entrega = EstadoEntrega.PENDIENTE
     db.commit()
-    detalle_id = comanda.detalles[0].id
 
     respuesta = cliente.post(f"/api/v1/comandas/{comanda.id}/cerrar")
 
-    assert respuesta.status_code == 409
-    assert respuesta.json()["comanda_id"] == comanda.id
-    assert respuesta.json()["pendientes"] == [
-        {"id": detalle_id, "producto_id": 1, "menu_ejecutivo_id": None, "cantidad": 2}
-    ]
+    assert respuesta.status_code == 200
     db.expire_all()
-    assert db.get(Comanda, comanda.id).estado == "ABIERTA"
-    assert comanda.detalles[0].estado_entrega == "PENDIENTE"
+    assert db.get(Comanda, comanda.id).estado == "CERRADA"
+    assert comanda.detalles[0].estado_entrega == "ENTREGADO"
 
 
 def test_consultar_pendientes_antes_de_confirmar(cliente, db, comanda):
@@ -37,18 +32,17 @@ def test_consultar_pendientes_entregados_es_vacio(cliente, comanda):
     assert respuesta.json() == {"comanda_id": comanda.id, "pendientes": []}
 
 
-def test_error_a02_es_regla_de_negocio_con_datos(db, comanda):
-    import pytest
-
+def test_cierre_con_mesas_de_salon_entrega_los_pendientes(db, comanda):
     from app.modules.atencion.adaptadores import MesasDeSalon
-    from app.shared.excepciones import ReglaDeNegocioError
 
     comanda.detalles[0].estado_entrega = EstadoEntrega.PENDIENTE
     db.commit()
-    with pytest.raises(ReglaDeNegocioError) as error:
-        service.cerrar_comanda(db, comanda.id, MesasDeSalon())
-    assert error.value.comanda_id == comanda.id
-    assert error.value.pendientes[0].id == comanda.detalles[0].id
+
+    salida = service.cerrar_comanda(db, comanda.id, MesasDeSalon())
+
+    assert salida.estado == "CERRADA"
+    db.expire_all()
+    assert comanda.detalles[0].estado_entrega == "ENTREGADO"
 
 
 def test_alta_http_con_dobles_solo_de_prueba_y_a01(cliente, comanda):
