@@ -1,4 +1,5 @@
 import { useCallback, useState } from 'react';
+import { Plus } from 'lucide-react';
 
 import { useSesion } from '../../../shared/auth/useSesion';
 import { PageHeader } from '../../../shared/components/PageHeader';
@@ -190,11 +191,8 @@ export function ReservasPage() {
         descripcion="Libro de reservas, turnos de almuerzo/cena y confirmación de comensales."
         acciones={
           opera ? (
-            <Button
-              variant="brand-outline"
-              onClick={() => setPanel('alta')}
-              disabled={typeof panel === 'object'}
-            >
+            <Button size="lg" onClick={() => setPanel('alta')} disabled={typeof panel === 'object'}>
+              <Plus className="h-5 w-5" aria-hidden="true" />
               Nueva reserva
             </Button>
           ) : undefined

@@ -70,9 +70,11 @@ function EntregaFila({
     <li className="flex flex-wrap items-center justify-between gap-3 rounded border p-3">
       <span className="font-medium">{nombre}</span>
       <span>
-        {entregadas} de {cantidad}
+        Listos: {entregadas + unidades.listas} de {cantidad}
       </span>
-      <span>Listas para servir: {unidades.listas}</span>
+      <span>
+        Entregados: {entregadas} de {cantidad}
+      </span>
       <InsigniasDeLinea unidades={unidades} />
       {puedeMarcarListo && (
         <BotonesDeListo
@@ -199,21 +201,29 @@ function Avisos({
       {error && <p role="alert">{error}</p>}
       {completa && <p>No falta servir nada</p>}
       {puedeCambiar && datos && datos.estado !== 'ABIERTA' && (
-        <p>La comanda está {datos.estado}: no se pueden cambiar las entregas.</p>
+        <p className="text-sm text-slate-600">
+          La comanda está {datos.estado}: se muestra solo para consulta.
+        </p>
       )}
     </>
   );
 }
 
+/**
+ * Entregas de una comanda ABIERTA. Si la comanda está CERRADA o ANULADA (o todavía no cargó),
+ * es el detalle de solo lectura: las líneas sin ningún control.
+ */
 export function EntregasComandaDialog({ id, puedeEntregar, puedeMarcarListo, onSalir }: Props) {
   const { datos, error, enviando, registrar, marcarListo } = useEntregas(id);
   const { nombreDe } = useCatalogoComanda();
-  const bloqueado = enviando || datos?.estado !== 'ABIERTA';
+  const abierta = datos?.estado === 'ABIERTA';
+  const soloLectura = datos !== null && !abierta;
+  const bloqueado = enviando || !abierta;
   return (
     <Dialog
       open
       size="lg"
-      title={`${puedeEntregar ? 'Entregas' : 'Detalle'} de la comanda #${id}`}
+      title={`${puedeEntregar && !soloLectura ? 'Entregas' : 'Detalle'} de la comanda #${id}`}
       onOpenChange={(abierto) => {
         if (!abierto) onSalir();
       }}
@@ -228,8 +238,8 @@ export function EntregasComandaDialog({ id, puedeEntregar, puedeMarcarListo, onS
                 detalle={detalle}
                 nombre={nombreDe(detalle)}
                 bloqueado={bloqueado}
-                puedeEntregar={puedeEntregar}
-                puedeMarcarListo={puedeMarcarListo}
+                puedeEntregar={puedeEntregar && abierta}
+                puedeMarcarListo={puedeMarcarListo && abierta}
                 onEntregar={(valor) => void registrar(detalle.id, valor)}
                 onMarcarListo={(valor) => void marcarListo(detalle.id, valor)}
               />

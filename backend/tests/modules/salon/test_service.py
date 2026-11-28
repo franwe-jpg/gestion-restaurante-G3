@@ -127,26 +127,24 @@ def test_crear_mesa_rechaza_numero_repetido_en_el_sector(
     sector = fabrica_sector()
     fabrica_mesa(sector, numero=3)
 
-    with pytest.raises(
-        ReglaDeNegocioError, match="La mesa 3 ya existe en el sector Salón principal"
-    ):
+    with pytest.raises(ReglaDeNegocioError, match="Ya existe una mesa con el número 3"):
         service.crear_mesa(db, _datos_mesa(sector.id, numero=3))
 
     assert _cantidad_mesas(db) == 1
 
 
 # CA 3, limite
-def test_crear_mesa_permite_el_mismo_numero_en_otro_sector(
+def test_crear_mesa_rechaza_el_mismo_numero_en_otro_sector(
     db: Session, fabrica_sector, fabrica_mesa
 ) -> None:
     salon = fabrica_sector("Salón principal")
     terraza = fabrica_sector("Terraza")
     fabrica_mesa(salon, numero=3)
 
-    salida = service.crear_mesa(db, _datos_mesa(terraza.id, numero=3))
+    with pytest.raises(ReglaDeNegocioError, match="Ya existe una mesa con el número 3"):
+        service.crear_mesa(db, _datos_mesa(terraza.id, numero=3))
 
-    assert salida.sector.id == terraza.id
-    assert _cantidad_mesas(db) == 2
+    assert _cantidad_mesas(db) == 1
 
 
 def test_crear_mesa_con_sector_inexistente_es_no_encontrado(db: Session) -> None:
@@ -170,9 +168,9 @@ def test_crear_mesa_convierte_la_carrera_en_conflicto_y_deshace(
 ) -> None:
     sector = fabrica_sector()
     fabrica_mesa(sector, numero=3)
-    monkeypatch.setattr(repository, "existe_numero_en_sector", lambda *_: False)
+    monkeypatch.setattr(repository, "existe_numero_mesa", lambda *_: False)
 
-    with pytest.raises(ReglaDeNegocioError, match="La mesa 3 ya existe"):
+    with pytest.raises(ReglaDeNegocioError, match="Ya existe una mesa con el número 3"):
         service.crear_mesa(db, _datos_mesa(sector.id, numero=3))
 
     assert _cantidad_mesas(db) == 1
@@ -352,7 +350,7 @@ def test_contar_mesas_del_sector_solo_cuenta_las_del_sector(
     terraza = fabrica_sector("Terraza")
     fabrica_mesa(salon, numero=1)
     fabrica_mesa(salon, numero=2)
-    fabrica_mesa(terraza, numero=1)
+    fabrica_mesa(terraza, numero=3)
 
     assert repository.contar_mesas_del_sector(db, salon.id) == 2
     assert repository.contar_mesas_del_sector(db, terraza.id) == 1
@@ -434,14 +432,14 @@ def test_listar_mesas_devuelve_la_pagina_con_su_sector(
     salon = fabrica_sector("Salón principal")
     fabrica_mesa(salon, numero=2, capacidad=4)
     fabrica_mesa(salon, numero=1, capacidad=2)
-    fabrica_mesa(terraza, numero=1)
+    fabrica_mesa(terraza, numero=3)
 
     pagina = service.listar_mesas(db, ParametrosPaginacion())
 
     assert [(item.sector.nombre, item.numero, item.capacidad) for item in pagina.items] == [
         ("Salón principal", 1, 2),
         ("Salón principal", 2, 4),
-        ("Terraza", 1, 4),
+        ("Terraza", 3, 4),
     ]
     assert pagina.total == 3
     assert pagina.limit == 50
@@ -547,11 +545,25 @@ def test_modificar_mesa_con_numero_repetido_es_regla_de_negocio(
     fabrica_mesa(salon, numero=2)
     mesa = fabrica_mesa(salon, numero=1)
 
-    with pytest.raises(
-        ReglaDeNegocioError, match="La mesa 2 ya existe en el sector Salón principal"
-    ):
+    with pytest.raises(ReglaDeNegocioError, match="Ya existe una mesa con el número 2"):
         service.modificar_mesa(
             db, mesa.id, MesaModificar(numero=2, capacidad=4, sector_id=salon.id)
+        )
+
+    assert db.get(Mesa, mesa.id).numero == 1
+
+
+def test_modificar_mesa_con_numero_de_otro_sector_es_regla_de_negocio(
+    db: Session, fabrica_sector, fabrica_mesa
+) -> None:
+    salon = fabrica_sector("Salón principal")
+    terraza = fabrica_sector("Terraza")
+    fabrica_mesa(terraza, numero=7)
+    mesa = fabrica_mesa(salon, numero=1)
+
+    with pytest.raises(ReglaDeNegocioError, match="Ya existe una mesa con el número 7"):
+        service.modificar_mesa(
+            db, mesa.id, MesaModificar(numero=7, capacidad=4, sector_id=salon.id)
         )
 
     assert db.get(Mesa, mesa.id).numero == 1
@@ -657,3 +669,14 @@ def test_liberar_mesa_no_ocupada_no_cambia_ni_falla(
 def test_liberar_mesa_inexistente(db: Session) -> None:
     with pytest.raises(NoEncontradoError, match="La mesa 999 no existe"):
         service.liberar_mesa(db, 999)
+
+
+def test_numeros_de_mesas_devuelve_el_numero_por_id_en_una_consulta(
+    db: Session, fabrica_sector, fabrica_mesa
+) -> None:
+    salon = fabrica_sector("Salón principal")
+    a = fabrica_mesa(salon, numero=4)
+    b = fabrica_mesa(salon, numero=9)
+
+    assert service.numeros_de_mesas(db, [a.id, b.id, 999]) == {a.id: 4, b.id: 9}
+    assert service.numeros_de_mesas(db, []) == {}

@@ -235,35 +235,21 @@ def test_cerrar_comanda_no_abierta_rechaza_sin_transicion(
     assert mesas.liberadas == []
 
 
-@pytest.mark.parametrize("indice_pendiente", [0, 1])
-def test_cerrar_comanda_con_pendiente_no_cierra_ni_entrega(
-    db: Session,
-    comanda: Comanda,
-    indice_pendiente: int,
-    mesas: MesasEspia,
+def test_cerrar_comanda_con_pendiente_lo_completa_y_cierra(
+    db: Session, comanda: Comanda, mesas: MesasEspia
 ) -> None:
-    comanda.detalles.append(
-        DetalleComanda(
-            producto_id=1,
-            cantidad=1,
-            precio_unitario=Decimal("19.90"),
-            descuento=Decimal("0.00"),
-            estado_entrega=EstadoEntrega.ENTREGADO,
-        )
-    )
-    comanda.detalles[indice_pendiente].estado_entrega = EstadoEntrega.PENDIENTE
+    comanda.detalles[0].estado_entrega = EstadoEntrega.PENDIENTE
     db.commit()
 
-    with pytest.raises(ReglaDeNegocioError, match="pendientes"):
-        service.cerrar_comanda(db, comanda.id, mesas)
+    salida = service.cerrar_comanda(db, comanda.id, mesas)
 
     db.expire_all()
-    assert db.get(Comanda, comanda.id).estado == EstadoComanda.ABIERTA
-    assert mesas.liberadas == []
-    assert len(comanda.detalles) == 2
-    assert comanda.detalles[indice_pendiente].estado_entrega == EstadoEntrega.PENDIENTE
-    assert comanda.detalles[1 - indice_pendiente].estado_entrega == EstadoEntrega.ENTREGADO
-    assert comanda.detalles[0].precio_unitario == Decimal("29.90")
+    assert salida.estado == EstadoComanda.CERRADA
+    detalle = db.get(DetalleComanda, comanda.detalles[0].id)
+    assert detalle.estado_entrega == EstadoEntrega.ENTREGADO
+    assert (detalle.cantidad_lista, detalle.cantidad_entregada) == (detalle.cantidad,) * 2
+    assert detalle.precio_unitario == Decimal("29.90")
+    assert mesas.liberadas == [comanda.mesa_id]
 
 
 def test_cerrar_comanda_mapeo_invalido_revierte_transicion(db: Session, comanda: Comanda) -> None:
@@ -297,11 +283,10 @@ def test_cerrar_comanda_fallo_commit_revierte_estado(
     assert _estado_mesa(db) == "OCUPADA"
 
 
-def test_cerrar_comanda_revalida_entregas_persistidas_no_cache(
+def test_cerrar_comanda_completa_lo_que_otra_sesion_dejo_pendiente(
     db: Session, comanda: Comanda, mesas: MesasEspia
 ) -> None:
     detalle_id = comanda.detalles[0].id
-    assert comanda.detalles[0].estado_entrega == EstadoEntrega.ENTREGADO
     with Session(db.get_bind()) as otra:
         otra.execute(
             text("UPDATE detalles_comanda SET estado_entrega=:estado WHERE id=:id"),
@@ -309,13 +294,11 @@ def test_cerrar_comanda_revalida_entregas_persistidas_no_cache(
         )
         otra.commit()
 
-    with pytest.raises(ReglaDeNegocioError, match="pendientes"):
-        service.cerrar_comanda(db, comanda.id, mesas)
+    service.cerrar_comanda(db, comanda.id, mesas)
 
     db.expire_all()
-    assert db.get(Comanda, comanda.id).estado == EstadoComanda.ABIERTA
-    assert comanda.detalles[0].estado_entrega == EstadoEntrega.PENDIENTE
-    assert mesas.liberadas == []
+    assert db.get(Comanda, comanda.id).estado == EstadoComanda.CERRADA
+    assert db.get(DetalleComanda, detalle_id).estado_entrega == EstadoEntrega.ENTREGADO
 
 
 def test_cerrar_comanda_revalida_estado_persistido_no_cache(
@@ -565,8 +548,6 @@ def test_registrar_entrega_ultima_unidad_no_cierra_la_comanda(
 def test_cerrar_comanda_tras_entregar_todo_funciona(
     db: Session, comanda_con_lineas: Comanda, mesas: MesasEspia
 ) -> None:
-    with pytest.raises(ReglaDeNegocioError):  # antes de entregar, el cierre se bloquea
-        service.cerrar_comanda(db, comanda_con_lineas.id, mesas)
     _entregar(db, comanda_con_lineas, 0, 3)
     _entregar(db, comanda_con_lineas, 1, 10)
 
@@ -576,18 +557,16 @@ def test_cerrar_comanda_tras_entregar_todo_funciona(
     assert mesas.liberadas == [2]
 
 
-def test_cerrar_comanda_tras_desmarcar_una_unidad_lanza_conflicto(
+def test_cerrar_comanda_tras_desmarcar_una_unidad_entrega_lo_que_faltaba(
     db: Session, comanda_con_lineas: Comanda, mesas: MesasEspia
 ) -> None:
     _entregar(db, comanda_con_lineas, 0, 3)
-    _entregar(db, comanda_con_lineas, 1, 10)
     _entregar(db, comanda_con_lineas, 1, 9)
 
-    with pytest.raises(service.EntregasPendientesError) as error:
-        service.cerrar_comanda(db, comanda_con_lineas.id, mesas)
+    service.cerrar_comanda(db, comanda_con_lineas.id, mesas)
 
-    assert [d.id for d in error.value.pendientes] == [comanda_con_lineas.detalles[1].id]
-    assert mesas.liberadas == []
+    assert _lineas(db, comanda_con_lineas) == [(3, 3, "ENTREGADO"), (10, 10, "ENTREGADO")]
+    assert mesas.liberadas == [2]
 
 
 def test_registrar_entrega_comanda_cerrada_por_otra_sesion_lanza_conflicto_sin_cambios(
@@ -818,6 +797,24 @@ def test_reabrir_comanda_cerrada_vuelve_a_ocupar_su_mesa(db: Session, comanda: C
     assert db.get(Comanda, comanda.id).estado == EstadoComanda.ABIERTA
 
 
+def test_reabrir_comanda_facturada_rechaza_sin_cambios(
+    db: Session, comanda: Comanda, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from app.modules.pagos import service as pagos_service
+
+    monkeypatch.setattr(pagos_service, "esta_facturada", lambda _db, _id: True, raising=False)
+    comanda.estado = EstadoComanda.CERRADA
+    db.execute(text("UPDATE mesas SET estado='LIBRE' WHERE id=1"))
+    db.commit()
+
+    with pytest.raises(ReglaDeNegocioError, match="No se puede reabrir una comanda facturada"):
+        service.reabrir_comanda(db, comanda.id, MesasDeSalon())
+
+    db.expire_all()
+    assert db.get(Comanda, comanda.id).estado == EstadoComanda.CERRADA
+    assert _estado_mesa(db) == "LIBRE"
+
+
 def test_reabrir_comanda_abierta_rechaza_sin_cambios(db: Session, comanda: Comanda) -> None:
     with pytest.raises(ReglaDeNegocioError, match="CERRADA"):
         service.reabrir_comanda(db, comanda.id, MesasDeSalon())
@@ -946,27 +943,32 @@ def test_marcar_listo_con_entrega_parcial_conserva_cantidad_entregada(
     assert _lista(salida, comanda_con_lineas.detalles[1]) == (7, 2, "PENDIENTE")
 
 
-def test_marcar_listo_menor_que_entregado_es_valido(
+def test_marcar_listo_menor_que_entregado_lanza_conflicto_sin_cambios(
     db: Session, comanda_con_lineas: Comanda
 ) -> None:
     _entregar(db, comanda_con_lineas, 1, 6)
 
-    salida = _marcar(db, comanda_con_lineas, 1, 2)
+    with pytest.raises(ReglaDeNegocioError, match="menor que la entregada"):
+        _marcar(db, comanda_con_lineas, 1, 2)
 
-    assert _lista(salida, comanda_con_lineas.detalles[1]) == (2, 6, "PENDIENTE")
+    assert _persistido_listo(db, comanda_con_lineas.detalles[1]) == (6, 6, "PENDIENTE")
 
 
-def test_marcar_listo_no_cambia_estado_entrega_ni_permite_cerrar(
-    db: Session, comanda_con_lineas: Comanda, mesas: MesasEspia
-) -> None:
+def test_marcar_listo_igual_a_entregado_es_valido(db: Session, comanda_con_lineas: Comanda) -> None:
+    _marcar(db, comanda_con_lineas, 1, 8)
+    _entregar(db, comanda_con_lineas, 1, 6)
+
+    salida = _marcar(db, comanda_con_lineas, 1, 6)
+
+    assert _lista(salida, comanda_con_lineas.detalles[1]) == (6, 6, "PENDIENTE")
+
+
+def test_marcar_listo_no_cambia_estado_entrega(db: Session, comanda_con_lineas: Comanda) -> None:
     _marcar(db, comanda_con_lineas, 0, 3)
     _marcar(db, comanda_con_lineas, 1, 10)
 
-    with pytest.raises(service.EntregasPendientesError):
-        service.cerrar_comanda(db, comanda_con_lineas.id, mesas)
-
     assert _persistido_listo(db, comanda_con_lineas.detalles[0]) == (3, 0, "PENDIENTE")
-    assert mesas.liberadas == []
+    assert _persistido_listo(db, comanda_con_lineas.detalles[1]) == (10, 0, "PENDIENTE")
 
 
 @pytest.mark.parametrize("valor", [0, 2, 3])
@@ -979,7 +981,7 @@ def test_marcar_listo_linea_entregada_lanza_conflicto_sin_cambios(
     with pytest.raises(ReglaDeNegocioError, match="ya se entregó por completo"):
         _marcar(db, comanda_con_lineas, 0, valor)
 
-    assert _persistido_listo(db, comanda_con_lineas.detalles[0]) == (2, 3, "ENTREGADO")
+    assert _persistido_listo(db, comanda_con_lineas.detalles[0]) == (3, 3, "ENTREGADO")
 
 
 def test_marcar_listo_mayor_que_cantidad_lanza_datos_invalidos_sin_cambios(
@@ -1065,7 +1067,7 @@ def test_marcar_listo_otra_sesion_entrega_todo_antes_lanza_conflicto_sin_cambios
     with pytest.raises(ReglaDeNegocioError, match="ya se entregó por completo"):
         _marcar(db, comanda_con_lineas, 0, 2)
 
-    assert _persistido_listo(db, detalle) == (0, 3, "ENTREGADO")
+    assert _persistido_listo(db, detalle) == (3, 3, "ENTREGADO")
 
 
 def test_marcar_listo_sin_causa_visible_lanza_conflicto_detalle_cambio(
@@ -1087,12 +1089,33 @@ def test_registrar_entrega_de_linea_lista_pasa_a_entregado(
     assert _lista(salida, comanda_con_lineas.detalles[0]) == (3, 3, "ENTREGADO")
 
 
-def test_registrar_entrega_sin_listo_no_exige_marcar_ni_altera_cantidad_lista(
+def test_registrar_entrega_sin_listo_sube_cantidad_lista_a_lo_entregado(
     db: Session, comanda_con_lineas: Comanda
 ) -> None:
     salida = _entregar(db, comanda_con_lineas, 1, 10)
 
-    assert _lista(salida, comanda_con_lineas.detalles[1]) == (0, 10, "ENTREGADO")
+    assert _lista(salida, comanda_con_lineas.detalles[1]) == (10, 10, "ENTREGADO")
+    assert _persistido_listo(db, comanda_con_lineas.detalles[1]) == (10, 10, "ENTREGADO")
+
+
+def test_registrar_entrega_menor_que_lista_conserva_cantidad_lista(
+    db: Session, comanda_con_lineas: Comanda
+) -> None:
+    _marcar(db, comanda_con_lineas, 1, 7)
+
+    salida = _entregar(db, comanda_con_lineas, 1, 2)
+
+    assert _lista(salida, comanda_con_lineas.detalles[1]) == (7, 2, "PENDIENTE")
+
+
+def test_registrar_entrega_bajar_entrega_conserva_cantidad_lista(
+    db: Session, comanda_con_lineas: Comanda
+) -> None:
+    _entregar(db, comanda_con_lineas, 0, 3)
+
+    salida = _entregar(db, comanda_con_lineas, 0, 1)
+
+    assert _lista(salida, comanda_con_lineas.detalles[0]) == (3, 1, "PENDIENTE")
 
 
 def test_consultar_entregas_incluye_cantidad_lista_con_entregados_listos_y_pendientes(
@@ -1114,7 +1137,7 @@ def test_consultar_entregas_incluye_cantidad_lista_con_entregados_listos_y_pendi
     salida = service.consultar_entregas(db, comanda_con_lineas.id)
 
     assert [_lista(salida, d) for d in (a, b, c)] == [
-        (0, 3, "ENTREGADO"),
+        (3, 3, "ENTREGADO"),
         (7, 0, "PENDIENTE"),
         (0, 0, "PENDIENTE"),
     ]
@@ -1126,3 +1149,61 @@ def test_consultar_entregas_detalle_sin_marcar_tiene_cantidad_lista_cero(
     salida = service.consultar_entregas(db, comanda_con_lineas.id)
 
     assert [d.cantidad_lista for d in salida.detalles] == [0, 0]
+
+
+# Cerrar da por servido todo lo pedido (también «Cerrar y facturar» del mapa del local).
+
+
+def _lineas(db: Session, comanda: Comanda) -> list[tuple[int, int, str]]:
+    return [
+        tuple(fila)
+        for fila in db.execute(
+            text(
+                "SELECT cantidad_lista, cantidad_entregada, estado_entrega "
+                "FROM detalles_comanda WHERE comanda_id=:id ORDER BY id"
+            ),
+            {"id": comanda.id},
+        )
+    ]
+
+
+def test_cerrar_comanda_completa_todas_las_lineas_y_cierra(
+    db: Session, comanda_con_lineas: Comanda, mesas: MesasEspia
+) -> None:
+    _marcar(db, comanda_con_lineas, 1, 4)
+
+    salida = service.cerrar_comanda(db, comanda_con_lineas.id, mesas)
+
+    assert salida.estado == EstadoComanda.CERRADA
+    assert _lineas(db, comanda_con_lineas) == [(3, 3, "ENTREGADO"), (10, 10, "ENTREGADO")]
+    assert mesas.liberadas == [comanda_con_lineas.mesa_id]
+
+
+@pytest.mark.parametrize("estado", [EstadoComanda.CERRADA, EstadoComanda.ANULADA])
+def test_cerrar_comanda_no_abierta_rechaza_sin_completar_entregas(
+    db: Session, comanda_con_lineas: Comanda, mesas: MesasEspia, estado: EstadoComanda
+) -> None:
+    comanda_con_lineas.estado = estado
+    db.commit()
+
+    with pytest.raises(ReglaDeNegocioError, match="ABIERTA"):
+        service.cerrar_comanda(db, comanda_con_lineas.id, mesas)
+
+    assert _lineas(db, comanda_con_lineas) == [(0, 0, "PENDIENTE"), (0, 0, "PENDIENTE")]
+    assert mesas.liberadas == []
+
+
+def test_cerrar_comanda_revierte_las_entregas_si_falla_el_cierre(
+    db: Session, comanda_con_lineas: Comanda, mesas: MesasEspia, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    def liberar_con_falla(_db: Session, _mesa_id: int) -> None:
+        raise RuntimeError("falla al liberar")
+
+    monkeypatch.setattr(mesas, "liberar", liberar_con_falla)
+
+    with pytest.raises(RuntimeError):
+        service.cerrar_comanda(db, comanda_con_lineas.id, mesas)
+
+    db.expire_all()
+    assert db.get(Comanda, comanda_con_lineas.id).estado == EstadoComanda.ABIERTA
+    assert _lineas(db, comanda_con_lineas) == [(0, 0, "PENDIENTE"), (0, 0, "PENDIENTE")]

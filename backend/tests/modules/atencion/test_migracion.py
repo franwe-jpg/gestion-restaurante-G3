@@ -537,7 +537,7 @@ def test_migracion_cantidad_lista_una_sola_cabeza(base_temporal: tuple[str, Conf
     _, config = base_temporal
     script = ScriptDirectory.from_config(config)
 
-    assert script.get_heads() == [REVISION_LISTO]
+    assert len(script.get_heads()) == 1
     assert script.get_revision(REVISION_LISTO).down_revision == REVISION_PREVIA_LISTO
 
 
@@ -665,6 +665,46 @@ def test_migracion_cantidad_lista_downgrade_elimina_columna_y_check_y_conserva_e
     assert _consultar(
         url, "SELECT id, cantidad_entregada, estado_entrega FROM detalles_comanda ORDER BY id"
     ) == [(1, 2, "ENTREGADO"), (2, 3, "PENDIENTE"), (3, 4, "ENTREGADO")]
+
+
+# Lo entregado también está listo: `cantidad_lista >= cantidad_entregada`
+
+REVISION_LISTA_IGUALA = "e5b7d9f1a3c5"
+
+
+def test_migracion_iguala_cantidad_lista_sube_solo_las_lineas_por_debajo(
+    base_temporal: tuple[str, Config],
+) -> None:
+    url, config = base_temporal
+    command.upgrade(config, REVISION_LISTO)
+    _sembrar_detalles(url)
+    motor = crear_motor(url)
+    try:
+        with motor.begin() as conexion:
+            conexion.execute(
+                text(
+                    "UPDATE detalles_comanda SET cantidad_entregada = 2, cantidad_lista = 0 "
+                    "WHERE id = 1"
+                )
+            )
+            conexion.execute(
+                text(
+                    "UPDATE detalles_comanda SET cantidad_entregada = 1, cantidad_lista = 3 "
+                    "WHERE id = 2"
+                )
+            )
+    finally:
+        motor.dispose()
+
+    command.upgrade(config, REVISION_LISTA_IGUALA)
+
+    assert _consultar(
+        url, "SELECT id, cantidad_lista, cantidad_entregada FROM detalles_comanda ORDER BY id"
+    ) == [(1, 2, 2), (2, 3, 1), (3, 0, 0)]
+    assert (
+        ScriptDirectory.from_config(config).get_revision(REVISION_LISTA_IGUALA).down_revision
+        == REVISION_LISTO
+    )
 
 
 REVISION_INDICES_REPORTE = "f1a3c5e7b9d2"

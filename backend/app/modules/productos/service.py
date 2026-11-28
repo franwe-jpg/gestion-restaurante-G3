@@ -31,7 +31,7 @@ from app.modules.productos.schemas import (
 from app.shared.excepciones import DatosInvalidosError, NoEncontradoError, ReglaDeNegocioError
 from app.shared.models import Categoria, Estado, Producto
 from app.shared.models.producto import normalizar_nombre
-from app.shared.paginacion import Pagina, ParametrosPaginacion
+from app.shared.paginacion import LIMIT_MAXIMO, Pagina, ParametrosPaginacion
 from app.shared.pdf import renderizar
 
 MENSAJE_NOMBRE_REPETIDO_POR_DEFECTO = "El producto ya está registrado"
@@ -593,3 +593,14 @@ def generar_pdf(db: Session, fecha_desde: date | None, fecha_hasta: date | None)
     periodo = f"{datos.fecha_desde.isoformat()}_{datos.fecha_hasta.isoformat()}"
     nombre = f"productos-mas-vendidos_{periodo}.pdf"
     return ArchivoPdf(contenido=renderizar(documento), nombre=nombre)
+
+
+def listar_carta_completa(db: Session) -> list[SeccionCarta]:
+    """Todas las páginas de la carta, sin filtro de estado (base de la carta pública, EXT-01)."""
+    secciones: list[SeccionCarta] = []
+    while True:
+        parametros = ParametrosPaginacion(limit=LIMIT_MAXIMO, offset=len(secciones))
+        pagina = listar_carta(db, parametros, None)
+        secciones.extend(pagina.items)
+        if not pagina.items or len(secciones) >= pagina.total:
+            return secciones

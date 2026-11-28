@@ -32,4 +32,16 @@ describe('tema', () => {
 
     expect(temaInicial()).toBe('oscuro');
   });
+
+  it('arranca en claro aunque el sistema prefiera oscuro', () => {
+    const original = window.matchMedia;
+    window.matchMedia = ((query: string) => ({
+      matches: true,
+      media: query,
+    })) as typeof window.matchMedia;
+
+    expect(temaInicial()).toBe('claro');
+
+    window.matchMedia = original;
+  });
 });

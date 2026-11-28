@@ -95,10 +95,10 @@ it('muestra la referencia, las unidades entregadas y la insignia de cada línea'
   const dialogo = await abrir();
   expect(api.consultarEntregas).toHaveBeenCalledWith(3);
   expect(within(dialogo).getByText('Producto #11')).toBeInTheDocument();
-  expect(within(dialogo).getByText('2 de 10')).toBeInTheDocument();
+  expect(within(dialogo).getByText('Entregados: 2 de 10')).toBeInTheDocument();
   expect(within(dialogo).getByText('Pendiente')).toBeInTheDocument();
   expect(within(dialogo).getByText('Menú #22')).toBeInTheDocument();
-  expect(within(dialogo).getByText('3 de 3')).toBeInTheDocument();
+  expect(within(dialogo).getByText('Entregados: 3 de 3')).toBeInTheDocument();
   expect(within(dialogo).getByText('Entregado')).toBeInTheDocument();
 });
 
@@ -108,8 +108,8 @@ it('suma una unidad con + y muestra el valor devuelto por el servidor', async ()
   await abrir();
   fireEvent.click(screen.getByRole('button', { name: 'Sumar una unidad de Producto #11' }));
   expect(api.registrarEntrega).toHaveBeenCalledWith(3, 1, 3);
-  expect(await screen.findByText('3 de 10')).toBeInTheDocument();
-  expect(screen.queryByText('2 de 10')).not.toBeInTheDocument();
+  expect(await screen.findByText('Entregados: 3 de 10')).toBeInTheDocument();
+  expect(screen.queryByText('Entregados: 2 de 10')).not.toBeInTheDocument();
 });
 
 it('desmarca con − una línea entregada y la insignia pasa a Pendiente', async () => {
@@ -119,7 +119,7 @@ it('desmarca con − una línea entregada y la insignia pasa a Pendiente', async
   expect(screen.getByText('Entregado')).toBeInTheDocument();
   fireEvent.click(screen.getByRole('button', { name: 'Restar una unidad de Producto #11' }));
   expect(api.registrarEntrega).toHaveBeenCalledWith(3, 1, 2);
-  expect(await screen.findByText('2 de 3')).toBeInTheDocument();
+  expect(await screen.findByText('Entregados: 2 de 3')).toBeInTheDocument();
   expect(screen.getByText('Pendiente')).toBeInTheDocument();
   expect(screen.queryByText('Entregado')).not.toBeInTheDocument();
 });
@@ -142,7 +142,7 @@ it('entrega todo de una línea con la cantidad pedida', async () => {
   await abrir();
   fireEvent.click(screen.getByRole('button', { name: 'Entregar todo de Producto #11' }));
   expect(api.registrarEntrega).toHaveBeenCalledWith(3, 1, 10);
-  expect(await screen.findByText('10 de 10')).toBeInTheDocument();
+  expect(await screen.findByText('Entregados: 10 de 10')).toBeInTheDocument();
   expect(screen.getByText('Entregado')).toBeInTheDocument();
 });
 
@@ -155,7 +155,7 @@ it('informa que no falta servir nada cuando todas las líneas están completas',
 it('no informa que no falta servir nada si queda una línea pendiente', async () => {
   cargar(comanda([linea(1, 2, 2), linea(2, 4, 3)]));
   await abrir();
-  expect(screen.getByText('3 de 4')).toBeInTheDocument();
+  expect(screen.getByText('Entregados: 3 de 4')).toBeInTheDocument();
   expect(screen.queryByText('No falta servir nada')).not.toBeInTheDocument();
 });
 
@@ -172,23 +172,24 @@ it('bloquea todos los controles mientras hay una llamada en vuelo', async () => 
     expect(boton).toBeDisabled();
   }
   resolver({ exito: true, datos: comanda([linea(1, 10, 3), linea(2, 5, 1)]) });
-  expect(await screen.findByText('3 de 10')).toBeInTheDocument();
+  expect(await screen.findByText('Entregados: 3 de 10')).toBeInTheDocument();
   expect(screen.getByRole('button', { name: 'Sumar una unidad de Producto #12' })).toBeEnabled();
 });
 
 it.each(['CERRADA', 'ANULADA'] as const)(
-  'con la comanda %s muestra las líneas y deshabilita los controles',
+  'con la comanda %s es el detalle de solo lectura: las líneas sin controles',
   async (estado) => {
-    cargar(comanda([linea(1, 5, 2)], estado));
+    cargar(comanda([linea(1, 5, 2, false, 3)], estado));
     await abrir();
-    expect(screen.getByText('2 de 5')).toBeInTheDocument();
-    for (const nombre of [
-      'Restar una unidad de Producto #11',
-      'Sumar una unidad de Producto #11',
-      'Entregar todo de Producto #11',
-    ]) {
-      expect(screen.getByRole('button', { name: nombre })).toBeDisabled();
-    }
+    expect(
+      await screen.findByRole('dialog', { name: /Detalle de la comanda #3/ }),
+    ).toBeInTheDocument();
+    expect(screen.getByText('Entregados: 2 de 5')).toBeInTheDocument();
+    expect(screen.getByText('Listos: 3 de 5')).toBeInTheDocument();
+    expect(
+      screen.getByText(`La comanda está ${estado}: se muestra solo para consulta.`),
+    ).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /unidad|todo/ })).toBeNull();
   },
 );
 
@@ -204,8 +205,8 @@ it('ante un error al registrar muestra el mensaje y recarga las entregas', async
   fireEvent.click(screen.getByRole('button', { name: 'Sumar una unidad de Producto #11' }));
   expect(await screen.findByRole('alert')).toHaveTextContent('ABIERTA');
   await waitFor(() => expect(api.consultarEntregas).toHaveBeenCalledTimes(2));
-  expect(await screen.findByText('2 de 10')).toBeInTheDocument();
-  expect(screen.getByRole('button', { name: 'Sumar una unidad de Producto #11' })).toBeDisabled();
+  expect(await screen.findByText('Entregados: 2 de 10')).toBeInTheDocument();
+  expect(screen.queryByRole('button', { name: 'Sumar una unidad de Producto #11' })).toBeNull();
 });
 
 it('muestra un mensaje si no se pueden cargar las entregas', async () => {
@@ -273,11 +274,36 @@ it('si falla la carga de nombres usa el respaldo y no bloquea la acción', async
 
 const boton = (nombre: string) => screen.getByRole('button', { name: nombre });
 
+it('una línea entregada directamente figura lista y entregada (1 de 1)', async () => {
+  cargar(comanda([linea(1, 1, 1, false, 1)]));
+  const dialogo = await abrir();
+  expect(within(dialogo).getByText('Listos: 1 de 1')).toBeInTheDocument();
+  expect(within(dialogo).getByText('Entregados: 1 de 1')).toBeInTheDocument();
+  expect(within(dialogo).getByText('Entregado')).toBeInTheDocument();
+  expect(within(dialogo).queryByText('Listo para servir')).not.toBeInTheDocument();
+});
+
+it('al entregar sin marcar listo, listos sube con lo que devuelve el servidor', async () => {
+  cargar(comanda([linea(1, 4, 0)]));
+  responder(comanda([linea(1, 4, 1, false, 1)]));
+  await abrir();
+  fireEvent.click(screen.getByRole('button', { name: 'Sumar una unidad de Producto #11' }));
+  expect(await screen.findByText('Listos: 1 de 4')).toBeInTheDocument();
+  expect(screen.getByText('Entregados: 1 de 4')).toBeInTheDocument();
+});
+
+it('deshabilita − de listos cuando lo listo es igual a lo entregado', async () => {
+  cargar(comanda([linea(1, 5, 2, false, 2)]));
+  await abrir();
+  expect(boton('Quitar una unidad lista de Producto #11')).toBeDisabled();
+  expect(boton('Marcar una unidad lista de Producto #11')).toBeEnabled();
+});
+
 it('muestra los tres estados de una línea: 2 entregadas, 5 listas y 3 pendientes', async () => {
   cargar(comanda([linea(1, 10, 2, false, 7)]));
   const dialogo = await abrir();
-  expect(within(dialogo).getByText('2 de 10')).toBeInTheDocument();
-  expect(within(dialogo).getByText('Listas para servir: 5')).toBeInTheDocument();
+  expect(within(dialogo).getByText('Entregados: 2 de 10')).toBeInTheDocument();
+  expect(within(dialogo).getByText('Listos: 7 de 10')).toBeInTheDocument();
   expect(within(dialogo).getByText('Entregado')).toBeInTheDocument();
   expect(within(dialogo).getByText('Listo para servir')).toBeInTheDocument();
   expect(within(dialogo).getByText('Pendiente')).toBeInTheDocument();
@@ -286,7 +312,7 @@ it('muestra los tres estados de una línea: 2 entregadas, 5 listas y 3 pendiente
 it('una línea sin unidades listas ni entregadas muestra solo Pendiente', async () => {
   cargar(comanda([linea(1, 4, 0)]));
   const dialogo = await abrir();
-  expect(within(dialogo).getByText('Listas para servir: 0')).toBeInTheDocument();
+  expect(within(dialogo).getByText('Listos: 0 de 4')).toBeInTheDocument();
   expect(within(dialogo).getByText('Pendiente')).toBeInTheDocument();
   expect(within(dialogo).queryByText('Listo para servir')).not.toBeInTheDocument();
   expect(within(dialogo).queryByText('Entregado')).not.toBeInTheDocument();
@@ -300,7 +326,7 @@ it('Todo listo envía la cantidad pedida y la línea figura Listo para servir', 
   expect(api.marcarListo).toHaveBeenCalledWith(3, 1, 3);
   expect(await screen.findByText('Listo para servir')).toBeInTheDocument();
   expect(screen.queryByText('Pendiente')).not.toBeInTheDocument();
-  expect(screen.getByText('Listas para servir: 3')).toBeInTheDocument();
+  expect(screen.getByText('Listos: 3 de 3')).toBeInTheDocument();
 });
 
 it('+ de listo envía entregadas + listas + 1 y − envía entregadas + listas − 1', async () => {
@@ -309,11 +335,11 @@ it('+ de listo envía entregadas + listas + 1 y − envía entregadas + listas �
   await abrir();
   fireEvent.click(boton('Marcar una unidad lista de Producto #11'));
   expect(api.marcarListo).toHaveBeenLastCalledWith(3, 1, 3);
-  expect(await screen.findByText('Listas para servir: 3')).toBeInTheDocument();
+  expect(await screen.findByText('Listos: 3 de 10')).toBeInTheDocument();
   responderListo(comanda([linea(1, 10, 0, false, 2)]));
   fireEvent.click(boton('Quitar una unidad lista de Producto #11'));
   expect(api.marcarListo).toHaveBeenLastCalledWith(3, 1, 2);
-  expect(await screen.findByText('Listas para servir: 2')).toBeInTheDocument();
+  expect(await screen.findByText('Listos: 2 de 10')).toBeInTheDocument();
 });
 
 it('con entregas parciales el valor enviado nunca baja de lo entregado', async () => {
@@ -329,10 +355,11 @@ it('con entregas parciales el valor enviado nunca baja de lo entregado', async (
   await waitFor(() => expect(api.marcarListo).toHaveBeenLastCalledWith(3, 1, 4));
 });
 
-it('con lista menor que lo entregado + sigue habilitado y envía entregadas + 1', async () => {
+it('un dato viejo con lista menor que lo entregado cuenta lo entregado como listo', async () => {
   cargar(comanda([linea(1, 10, 6, false, 2)])); // l < e: 0 listas
   responderListo(comanda([linea(1, 10, 6, false, 7)]));
   await abrir();
+  expect(screen.getByText('Listos: 6 de 10')).toBeInTheDocument();
   expect(boton('Quitar una unidad lista de Producto #11')).toBeDisabled();
   expect(boton('Marcar una unidad lista de Producto #11')).toBeEnabled();
   fireEvent.click(boton('Marcar una unidad lista de Producto #11'));
@@ -382,7 +409,7 @@ it('quien solo entrega no ve controles de listo y el título es Entregas', async
 it('sin ningún permiso muestra el detalle sin botones de línea', async () => {
   cargar(comanda([linea(1, 10, 2, false, 5)]));
   const dialogo = await abrir(false, false);
-  expect(within(dialogo).getByText('Listas para servir: 3')).toBeInTheDocument();
+  expect(within(dialogo).getByText('Listos: 5 de 10')).toBeInTheDocument();
   expect(screen.queryByRole('button', { name: /unidad|todo/ })).toBeNull();
 });
 
@@ -402,22 +429,6 @@ it('Entregar todo sigue habilitado con la línea sin marcar como lista', async (
   expect(boton('Entregar todo de Producto #11')).toBeEnabled();
 });
 
-it.each(['CERRADA', 'ANULADA'] as const)(
-  'con la comanda %s los controles de listo quedan deshabilitados y se ven los estados',
-  async (estado) => {
-    cargar(comanda([linea(1, 10, 2, false, 7)], estado));
-    const dialogo = await abrir();
-    expect(within(dialogo).getByText('Listas para servir: 5')).toBeInTheDocument();
-    for (const nombre of [
-      'Marcar una unidad lista de Producto #11',
-      'Quitar una unidad lista de Producto #11',
-      'Marcar todo listo de Producto #11',
-    ]) {
-      expect(boton(nombre)).toBeDisabled();
-    }
-  },
-);
-
 it('bloquea los controles de listo mientras hay una llamada en vuelo', async () => {
   cargar(comanda([linea(1, 10, 0), linea(2, 5, 0)]));
   let resolver: (r: { exito: true; datos: EntregasComanda }) => void = () => undefined;
@@ -427,7 +438,7 @@ it('bloquea los controles de listo mientras hay una llamada en vuelo', async () 
   await waitFor(() => expect(boton('Marcar una unidad lista de Producto #12')).toBeDisabled());
   expect(boton('Marcar todo listo de Producto #12')).toBeDisabled();
   resolver({ exito: true, datos: comanda([linea(1, 10, 0, false, 1), linea(2, 5, 0)]) });
-  expect(await screen.findByText('Listas para servir: 1')).toBeInTheDocument();
+  expect(await screen.findByText('Listos: 1 de 10')).toBeInTheDocument();
   expect(boton('Marcar una unidad lista de Producto #12')).toBeEnabled();
 });
 
@@ -446,6 +457,6 @@ it('ante un 409 al marcar listo muestra el mensaje y recarga las entregas', asyn
   fireEvent.click(boton('Marcar todo listo de Producto #11'));
   expect(await screen.findByRole('alert')).toHaveTextContent('ya se entregó por completo');
   await waitFor(() => expect(api.consultarEntregas).toHaveBeenCalledTimes(2));
-  expect(await screen.findByText('3 de 3')).toBeInTheDocument();
+  expect(await screen.findByText('Entregados: 3 de 3')).toBeInTheDocument();
   expect(boton('Marcar todo listo de Producto #11')).toBeDisabled();
 });

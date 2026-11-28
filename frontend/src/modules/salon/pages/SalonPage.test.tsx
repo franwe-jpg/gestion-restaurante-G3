@@ -136,6 +136,18 @@ function prepararGuardadoExitoso() {
   vi.mocked(modificarSector).mockResolvedValue({ datos: modificado, exito: true });
 }
 
+function conSectores() {
+  vi.mocked(listarSectores).mockResolvedValue(listado([SALON, TERRAZA]));
+}
+
+/** Despliega un sector de «Sectores y mesas» y devuelve el detalle de sus mesas. */
+async function desplegar(sector: Sector = SALON) {
+  fireEvent.click(
+    await screen.findByRole('button', { name: new RegExp(sector.nombre), expanded: false }),
+  );
+  return screen.findByRole('region', { name: `Mesas de ${sector.nombre}` });
+}
+
 beforeEach(() => {
   vi.mocked(listarSectores).mockResolvedValue(listado([]));
   vi.mocked(listarMesas).mockResolvedValue(paginaMesas([]));
@@ -157,8 +169,8 @@ describe('SalonPage: listado de sectores', () => {
     expect(screen.getByText('Planta baja')).toBeInTheDocument();
     expect(screen.getByText('Al aire libre')).toBeInTheDocument();
     expect(screen.getByText('Reservado')).toBeInTheDocument();
-    expect(screen.getByText('—')).toBeInTheDocument();
     expect(screen.getByText('Deshabilitado')).toBeInTheDocument();
+    expect(screen.getAllByText('0 mesas')).toHaveLength(3);
   });
 
   it('sin sectores informa «No hay sectores disponibles» (CA 2 de #36)', async () => {
@@ -174,8 +186,10 @@ describe('SalonPage: listado de sectores', () => {
     render(<SalonPage />);
     await screen.findByText('Reservado');
 
-    const filas = screen.getAllByRole('row').slice(1);
-    const nombres = filas.map((fila) => within(fila).getAllByRole('cell')[0]?.textContent);
+    const lista = screen.getByRole('list', { name: 'Listado de sectores y mesas' });
+    const nombres = within(lista)
+      .getAllByRole('button', { expanded: false })
+      .map((boton) => boton.querySelector('.uppercase')?.textContent);
 
     expect(nombres).toEqual(['Reservado', 'Salón principal', 'Terraza']);
   });
@@ -425,60 +439,80 @@ describe('SalonPage: baja de sector', () => {
   });
 });
 
-describe('SalonPage: listado de mesas', () => {
-  it('muestra las pestañas con «Sectores» activa por defecto', async () => {
+describe('SalonPage: sectores y mesas', () => {
+  beforeEach(() => conSectores());
+
+  it('una sola pestaña «Sectores y mesas», activa por defecto, sin tarjetas de ocupación', async () => {
     render(<SalonPage />);
 
-    expect(await screen.findByRole('tab', { name: 'Sectores' })).toHaveAttribute(
+    expect(await screen.findByRole('tab', { name: 'Sectores y mesas' })).toHaveAttribute(
       'aria-selected',
       'true',
     );
-    expect(screen.getByRole('tab', { name: 'Mesas' })).toHaveAttribute('aria-selected', 'false');
-    expect(await screen.findByText('No hay sectores disponibles')).toBeInTheDocument();
+    expect(screen.queryByRole('tab', { name: 'Sectores' })).toBeNull();
+    expect(screen.queryByRole('tab', { name: 'Mesas' })).toBeNull();
+    expect(screen.queryByRole('region', { name: 'Estado del salón' })).toBeNull();
+    expect(screen.queryByText('Mesas libres')).toBeNull();
   });
 
-  it('en «Mesas» muestra número, sector, capacidad y estado (CA 1 y 3 de #41)', async () => {
+  it('al desplegar un sector muestra número, capacidad y estado de sus mesas (CA 1 y 3 de #41)', async () => {
     vi.mocked(listarMesas).mockResolvedValue(paginaMesas([MESA_SALON, MESA_TERRAZA]));
     render(<SalonPage />);
+    expect(await screen.findAllByText('1 mesa')).toHaveLength(2);
 
-    fireEvent.click(await screen.findByRole('tab', { name: 'Mesas' }));
-    await waitFor(() => expect(screen.getAllByText('Terraza').length).toBeGreaterThan(0));
+    const detalle = await desplegar(TERRAZA);
 
-    const filas = screen.getAllByRole('row').slice(1);
+    const filas = within(detalle).getAllByRole('row').slice(1);
     const celdas = filas.map((fila) =>
       within(fila)
         .getAllByRole('cell')
-        .slice(0, 4)
+        .slice(0, 3)
         .map((celda) => celda.textContent),
     );
-    expect(celdas).toEqual([
-      ['1', 'Salón principal', '2', 'Libre'],
-      ['1', 'Terraza', '6', 'Ocupada'],
-    ]);
+    expect(celdas).toEqual([['1', '6', 'Ocupada']]);
+    expect(within(detalle).queryByRole('columnheader', { name: 'Sector' })).toBeNull();
+    expect(screen.queryByRole('region', { name: 'Mesas de Salón principal' })).toBeNull();
   });
 
-  it('sin mesas informa «No hay mesas disponibles» (CA 2 de #41)', async () => {
+  it('al volver a hacer clic pliega el sector', async () => {
+    render(<SalonPage />);
+    await desplegar();
+
+    fireEvent.click(screen.getByRole('button', { name: /Salón principal/, expanded: true }));
+
+    await waitFor(() =>
+      expect(screen.queryByRole('region', { name: 'Mesas de Salón principal' })).toBeNull(),
+    );
+  });
+});
+
+describe('SalonPage: sectores y mesas, casos límite', () => {
+  beforeEach(() => conSectores());
+
+  it('un sector sin mesas lo informa al desplegarlo (CA 2 de #41)', async () => {
     render(<SalonPage />);
 
-    fireEvent.click(await screen.findByRole('tab', { name: 'Mesas' }));
+    const detalle = await desplegar();
 
-    expect(await screen.findByText('No hay mesas disponibles')).toBeInTheDocument();
+    expect(within(detalle).getByText('No hay mesas disponibles')).toBeInTheDocument();
+    expect(within(detalle).getByText('Este sector todavía no tiene mesas.')).toBeInTheDocument();
   });
 
-  it('pagina las mesas de a 50', async () => {
-    vi.mocked(listarMesas).mockResolvedValue(paginaMesas([MESA_SALON], 120));
+  it('muestra el error de carga de las mesas y permite reintentar', async () => {
+    vi.mocked(listarMesas).mockResolvedValue({ datos: null, exito: false, error: 'Sin conexión' });
     render(<SalonPage />);
-    fireEvent.click(await screen.findByRole('tab', { name: 'Mesas' }));
-    expect(await screen.findByText('Página 1 de 3')).toBeInTheDocument();
 
-    fireEvent.click(screen.getByRole('button', { name: 'Página 2' }));
+    const detalle = await desplegar();
+    fireEvent.click(within(detalle).getByRole('button', { name: 'Reintentar' }));
 
-    await waitFor(() => expect(listarMesas).toHaveBeenCalledWith(50, 50));
+    await waitFor(() => expect(listarMesas).toHaveBeenCalledTimes(2));
   });
 });
 
 describe('SalonPage: mesas después del alta', () => {
-  it('al crear una mesa activa «Mesas» y refresca el listado (escenario Mesa creada)', async () => {
+  beforeEach(() => conSectores());
+
+  it('al crear una mesa queda en «Sectores y mesas» y refresca las mesas (escenario Mesa creada)', async () => {
     vi.mocked(crearMesa).mockResolvedValue({ datos: MESA_CREADA, exito: true });
     renderConToasts();
     await abrirMesa();
@@ -489,14 +523,17 @@ describe('SalonPage: mesas después del alta', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Guardar mesa' }));
 
     expect(await screen.findByText('Mesa creada')).toBeInTheDocument();
-    await waitFor(() =>
-      expect(screen.getByRole('tab', { name: 'Mesas' })).toHaveAttribute('aria-selected', 'true'),
+    expect(screen.getByRole('tab', { name: 'Sectores y mesas' })).toHaveAttribute(
+      'aria-selected',
+      'true',
     );
-    await waitFor(() => expect(listarMesas).toHaveBeenCalled());
+    await waitFor(() => expect(listarMesas).toHaveBeenCalledTimes(2));
   });
 });
 
 describe('SalonPage: baja de mesa', () => {
+  beforeEach(() => conSectores());
+
   it('elimina la mesa con confirmación y recarga el listado (CA 1 de #37)', async () => {
     vi.mocked(listarMesas)
       .mockResolvedValueOnce(paginaMesas([MESA_SALON]))
@@ -504,7 +541,7 @@ describe('SalonPage: baja de mesa', () => {
     vi.mocked(eliminarMesa).mockResolvedValue({ datos: null, exito: true });
     const confirmar = renderConConfirmacion();
 
-    fireEvent.click(await screen.findByRole('tab', { name: 'Mesas' }));
+    await desplegar();
     fireEvent.click(await screen.findByRole('button', { name: 'Eliminar la mesa 1' }));
 
     await waitFor(() => expect(eliminarMesa).toHaveBeenCalledWith(1));
@@ -519,7 +556,7 @@ describe('SalonPage: baja de mesa', () => {
     vi.mocked(listarMesas).mockResolvedValue(paginaMesas([MESA_SALON]));
     renderConConfirmacion(false);
 
-    fireEvent.click(await screen.findByRole('tab', { name: 'Mesas' }));
+    await desplegar();
     fireEvent.click(await screen.findByRole('button', { name: 'Eliminar la mesa 1' }));
 
     await waitFor(() => expect(eliminarMesa).not.toHaveBeenCalled());
@@ -532,7 +569,7 @@ describe('SalonPage: baja de mesa', () => {
     vi.mocked(eliminarMesa).mockResolvedValue({ datos: null, exito: false, error: mensaje });
     renderConConfirmacion();
 
-    fireEvent.click(await screen.findByRole('tab', { name: 'Mesas' }));
+    await desplegar();
     fireEvent.click(await screen.findByRole('button', { name: 'Eliminar la mesa 1' }));
 
     expect(await screen.findByText(mensaje)).toBeInTheDocument();
@@ -551,12 +588,14 @@ function prepararMesasParaEdicion(mesa: Mesa = MESA_SALON) {
 
 async function abrirEdicionDeMesa(mesa: Mesa = MESA_SALON) {
   prepararMesasParaEdicion(mesa);
-  fireEvent.click(await screen.findByRole('tab', { name: 'Mesas' }));
+  await desplegar();
   fireEvent.click(await screen.findByRole('button', { name: `Editar la mesa ${mesa.numero}` }));
   return screen.findByRole('heading', { name: 'Editar mesa' });
 }
 
 describe('SalonPage: edición de mesa', () => {
+  beforeEach(() => conSectores());
+
   it('abre el diálogo precargado desde la fila (CA 1 de #39)', async () => {
     prepararMesasParaEdicion();
     render(<SalonPage />);
@@ -581,7 +620,7 @@ describe('SalonPage: edición de mesa', () => {
     vi.mocked(modificarMesa).mockResolvedValue({ datos: modificada, exito: true });
     renderConToasts();
 
-    fireEvent.click(await screen.findByRole('tab', { name: 'Mesas' }));
+    await desplegar();
     fireEvent.click(await screen.findByRole('button', { name: 'Editar la mesa 1' }));
     await screen.findByRole('heading', { name: 'Editar mesa' });
 
@@ -597,6 +636,8 @@ describe('SalonPage: edición de mesa', () => {
 });
 
 describe('SalonPage: edición de mesa: validaciones', () => {
+  beforeEach(() => conSectores());
+
   it('con un dato obligatorio vacío no guarda y lo informa (CA 2 de #39)', async () => {
     prepararMesasParaEdicion();
     render(<SalonPage />);
@@ -610,7 +651,7 @@ describe('SalonPage: edición de mesa: validaciones', () => {
   });
 
   it('con un número repetido muestra el 409 bajo Número y conserva la fila (CA 3 de #39)', async () => {
-    const mensaje = 'La mesa 2 ya existe en el sector Salón principal';
+    const mensaje = 'Ya existe una mesa con el número 2.';
     prepararMesasParaEdicion();
     render(<SalonPage />);
     await abrirEdicionDeMesa();
@@ -883,6 +924,8 @@ describe('SalonPage: baja de mozo', () => {
 });
 
 describe('SalonPage: enlace Mesa → Comanda', () => {
+  beforeEach(() => conSectores());
+
   it('«Abrir comanda» navega a /atencion?mesa=<id> (E01)', async () => {
     vi.mocked(listarMesas).mockResolvedValue(paginaMesas([MESA_SALON]));
     renderBase(
@@ -891,7 +934,7 @@ describe('SalonPage: enlace Mesa → Comanda', () => {
         <UbicacionActual />
       </MemoryRouter>,
     );
-    fireEvent.click(await screen.findByRole('tab', { name: 'Mesas' }));
+    await desplegar();
     fireEvent.click(await screen.findByRole('button', { name: 'Abrir comanda en la mesa 1' }));
     expect(screen.getByTestId('ubicacion')).toHaveTextContent('/atencion?mesa=1');
   });

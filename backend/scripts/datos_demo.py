@@ -38,16 +38,16 @@ CHEFS = (
     PersonaDemo("julian.morales@gmail.com", "Julián", "Morales", "31777888", "280-4578901"),
 )
 
-# (nombre, descripcion, [(numero, capacidad), ...])
+# (nombre, descripcion, [(numero, capacidad), ...]); el numero de mesa es unico en todo el local.
 SECTORES = (
     (
         "Salón principal",
         "Salón central junto a la barra",
         ((1, 4), (2, 4), (3, 2), (4, 2), (5, 6), (6, 4), (7, 4), (8, 8)),
     ),
-    ("Terraza", "Mesas al aire libre", ((1, 2), (2, 4), (3, 4), (4, 6), (5, 2))),
-    ("Patio", "Patio interno con calefactores", ((1, 4), (2, 6), (3, 8))),
-    ("Reservado", "Salón privado para grupos", ((1, 10), (2, 12))),
+    ("Terraza", "Mesas al aire libre", ((9, 2), (10, 4), (11, 4), (12, 6), (13, 2))),
+    ("Patio", "Patio interno con calefactores", ((14, 4), (15, 6), (16, 8))),
+    ("Reservado", "Salón privado para grupos", ((17, 10), (18, 12))),
 )
 # Sector sin mesas que se da de baja: muestra el filtro de estado del listado.
 SECTOR_DE_BAJA = ("Barra", "Banquetas de la barra, en remodelación")

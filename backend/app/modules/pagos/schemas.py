@@ -16,6 +16,7 @@ from pydantic import (
 )
 
 from app.modules.pagos.models import EstadoFactura, TipoMedioPago
+from app.shared.contratos.comanda import EstadoComanda
 from app.shared.models import Estado
 from app.shared.paginacion import ParametrosPaginacion
 
@@ -117,6 +118,17 @@ class CobroSalida(BaseModel):
     monto: Importe
     fecha_hora: InstanteUTC
     medio_pago_id: int
+
+
+class ComandaPorFacturar(BaseModel):
+    """Comanda que se puede elegir en «Facturar comanda»: CERRADA sin factura o ABIERTA."""
+
+    comanda_id: int
+    estado: EstadoComanda
+    mesa_id: int
+    mesa_numero: int
+    sector: str
+    total: Importe
 
 
 class FacturaPrevia(BaseModel):

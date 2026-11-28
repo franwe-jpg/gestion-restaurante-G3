@@ -3,12 +3,13 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Sistema de Gestión de Restaurante</title>
+    <title>Fogón del Valle - Restaurante</title>
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <meta
       name="description"
       content="Sistema de gestión de restaurante: productos, menús, salón, atención, reservas y pagos."
     />
-    <meta property="og:title" content="Sistema de Gestión de Restaurante" />
+    <meta property="og:title" content="Fogón del Valle - Restaurante" />
     <meta
       property="og:description"
       content="Sistema de gestión de restaurante: productos, menús, salón, atención, reservas y pagos."
@@ -19,9 +20,8 @@
       // Aplica el tema antes del primer pintado para evitar el destello claro.
       (() => {
         try {
-          const guardado = localStorage.getItem('gestion-restaurante.tema');
-          const prefiereOscuro = window.matchMedia('(prefers-color-scheme: dark)').matches;
-          if (guardado === 'oscuro' || (guardado === null && prefiereOscuro)) {
+          // Por defecto, claro; oscuro solo si la persona lo eligió.
+          if (localStorage.getItem('gestion-restaurante.tema') === 'oscuro') {
             document.documentElement.classList.add('dark');
           }
         } catch {
@@ -32,7 +32,7 @@
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
-      href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,100..1000;1,9..40,100..1000&family=JetBrains+Mono:ital,wght@0,100..800;1,100..800&family=Plus+Jakarta+Sans:ital,wght@0,200..800;1,200..800&display=swap"
+      href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,100..1000;1,9..40,100..1000&family=JetBrains+Mono:ital,wght@0,100..800;1,100..800&family=Playfair+Display:ital,wght@0,400..900;1,400..900&family=Plus+Jakarta+Sans:ital,wght@0,200..800;1,200..800&display=swap"
       rel="stylesheet"
     />
   </head>

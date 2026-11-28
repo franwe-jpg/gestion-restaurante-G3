@@ -10,12 +10,9 @@ it('lista usando filtros, estados S2-01 y paginación en /comandas', async () =>
   expect(get).toHaveBeenCalledWith('/comandas?limit=50&offset=50&mesa_id=7&estado=ABIERTA');
 });
 
-it('consulta los pendientes antes de confirmar y cierra por una acción separada', async () => {
-  const get = vi.spyOn(clienteHttp, 'get').mockResolvedValue({ exito: true, datos: null });
+it('cierra por POST de acción', async () => {
   const post = vi.spyOn(clienteHttp, 'post').mockResolvedValue({ exito: true, datos: null });
-  await api.consultarPendientes(3);
   await api.cerrarComanda(3);
-  expect(get).toHaveBeenCalledWith('/comandas/3/pendientes');
   expect(post).toHaveBeenCalledWith('/comandas/3/cerrar', {});
 });
 

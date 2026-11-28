@@ -9,6 +9,7 @@ import {
   escalaDelPlano,
   generarPlano,
   partirPared,
+  repartirSectores,
 } from './logicaPlanoDelLocal';
 import type { Ambiente, MesaApi, Rect, SectorDelMapa } from './types';
 
@@ -35,10 +36,10 @@ function cajaDeMesa(x: number, y: number, escala: number): Rect {
 
 describe('escalaDelPlano', () => {
   it('es compacta con todos los sectores y más chica en pantallas angostas', () => {
-    expect(escalaDelPlano(640, true)).toBe(0.78);
-    expect(escalaDelPlano(300, true)).toBe(0.6);
-    expect(escalaDelPlano(640, false)).toBe(1);
-    expect(escalaDelPlano(300, false)).toBe(0.75);
+    expect(escalaDelPlano(640, true)).toBe(0.72);
+    expect(escalaDelPlano(375, true)).toBe(0.6);
+    expect(escalaDelPlano(640, false)).toBe(0.95);
+    expect(escalaDelPlano(375, false)).toBe(0.75);
   });
 });
 
@@ -84,28 +85,34 @@ describe('asignarTipos', () => {
 });
 
 describe('distribuirEnArea', () => {
-  it('ubica las mesas por número en 2 columnas, centradas en su celda', () => {
+  it('ubica las mesas por número con tantas columnas como entren, centradas en su celda', () => {
     const { mesas } = sector(1, 'Salón', 3);
 
-    const grilla = distribuirEnArea([...mesas].reverse(), 600, 1);
+    const grilla = distribuirEnArea([...mesas].reverse(), 240, 1);
 
-    expect(grilla).toMatchObject({ columnas: 2, filas: 2, alto: 260 });
+    expect(grilla).toMatchObject({ columnas: 2, filas: 2, alto: 200 });
     expect(grilla.posiciones.map((p) => [p.mesa.numero, p.x, p.y])).toEqual([
-      [1, 150, 65],
-      [2, 450, 65],
-      [3, 150, 195],
+      [1, 60, 50],
+      [2, 180, 50],
+      [3, 60, 150],
     ]);
   });
 
-  it('con más de 6 mesas usa 3 columnas', () => {
-    expect(distribuirEnArea(sector(1, 'Salón', 7).mesas, 600, 1)).toMatchObject({
-      columnas: 3,
-      filas: 3,
+  it('usa todo el ancho: con lugar de sobra pone todas las mesas en una fila', () => {
+    expect(distribuirEnArea(sector(1, 'Salón', 7).mesas, 800, 1)).toMatchObject({
+      columnas: 7,
+      filas: 1,
     });
   });
 
   it('baja las columnas si las mesas no entran en el ancho', () => {
     expect(distribuirEnArea(sector(1, 'Salón', 7, 8).mesas, 250, 0.6).columnas).toBe(2);
+  });
+
+  it('con alto disponible centra el bloque en vertical', () => {
+    const grilla = distribuirEnArea(sector(1, 'Salón', 2).mesas, 400, 1, 300);
+
+    expect(grilla.posiciones.map((p) => p.y)).toEqual([150, 150]);
   });
 
   it('sin mesas no ocupa alto', () => {
@@ -175,24 +182,26 @@ function bloque(ambiente: Ambiente, tipo: 'cocina' | 'barra'): Rect {
 
 function planoDeEjemplo() {
   const sectores = asignarTipos([sector(1, 'Salón principal', 12), sector(2, 'Terraza', 6)]);
-  return generarPlano(sectores, ANCHO_POR_DEFECTO, 0.78);
+  return generarPlano(sectores, ANCHO_POR_DEFECTO, 0.72);
 }
 
 describe('generarPlano', () => {
-  it('el salón tiene cocina, barra, entrada con puerta y ventanas', () => {
+  it('el salón tiene cocina, barra, la entrada con puerta en el medio de la pared de arriba y ventanas', () => {
     const [salon] = planoDeEjemplo().ambientes;
 
     expect(salon?.tipo).toBe('salon');
     expect(salon?.bloques.map((b) => b.nombre)).toEqual(['Cocina', 'Barra']);
-    expect(salon?.entrada).not.toBeNull();
+    const medio = (salon?.limites.x ?? 0) + (salon?.limites.ancho ?? 0) / 2;
+    expect(salon?.entrada?.x).toBe(medio);
+    expect(salon?.entrada?.y).toBeLessThan(salon?.limites.y ?? 0);
     expect(salon?.puertas.length).toBeGreaterThanOrEqual(1);
-    expect(salon?.ventanas.length).toBeGreaterThanOrEqual(2);
+    expect(salon?.ventanas.length).toBeGreaterThanOrEqual(1);
   });
 
   it('ninguna mesa pisa la cocina ni la barra, y todas quedan dentro de su área', () => {
     for (const ambiente of planoDeEjemplo().ambientes) {
       for (const { x, y } of ambiente.mesas) {
-        const caja = cajaDeMesa(x, y, 0.78);
+        const caja = cajaDeMesa(x, y, 0.72);
         expect(caja.x).toBeGreaterThanOrEqual(ambiente.area.x);
         expect(caja.x + caja.ancho).toBeLessThanOrEqual(ambiente.area.x + ambiente.area.ancho);
         for (const otro of ambiente.bloques) expect(seSuperponen(caja, otro)).toBe(false);
@@ -202,18 +211,19 @@ describe('generarPlano', () => {
     expect(seSuperponen(bloque(salon as Ambiente, 'cocina'), salon?.area as Rect)).toBe(false);
   });
 
-  it('la terraza va debajo del salón, con baranda curva y un paso en la pared que comparten', () => {
+  it('es apaisado: la terraza va al costado del salón, con baranda curva y un paso', () => {
     const plano = planoDeEjemplo();
     const [salon, terraza] = plano.ambientes;
 
     expect(terraza?.tipo).toBe('terraza');
-    expect(terraza?.area.y).toBeGreaterThan((salon?.area.y ?? 0) + (salon?.area.alto ?? 0));
+    expect(terraza?.limites.y).toBe(salon?.limites.y);
+    expect((terraza?.limites.x ?? 0) + (terraza?.limites.ancho ?? 0)).toBe(salon?.limites.x);
     expect(terraza?.baranda).toMatch(/ A /);
     expect(terraza?.paredesInteriores.length).toBe(2);
-    expect(plano.alto).toBeGreaterThan((terraza?.area.y ?? 0) + (terraza?.area.alto ?? 0));
+    expect(plano.ancho).toBeGreaterThan(plano.alto);
   });
 
-  it('las salas extra son más angostas, alternan de lado y tienen puerta', () => {
+  it('reparte los demás sectores a los dos lados del salón, apilados y con puerta', () => {
     const sectores = asignarTipos([
       sector(1, 'Salón', 8),
       sector(2, 'Privado A', 2),
@@ -221,27 +231,56 @@ describe('generarPlano', () => {
       sector(4, 'Terraza', 3),
     ]);
 
-    const [salon, privadoA, privadoB] = generarPlano(sectores, 640, 0.78).ambientes;
+    const [salon, ...resto] = generarPlano(sectores, 800, 0.72).ambientes;
+    const izquierda = resto.filter((a) => a.limites.x < (salon?.limites.x ?? 0));
+    const derecha = resto.filter((a) => a.limites.x > (salon?.limites.x ?? 0));
 
-    expect(privadoA?.tipo).toBe('sala');
-    expect(privadoA?.area.ancho).toBeLessThan(salon?.area.ancho ?? 0);
-    expect(privadoA?.area.x).toBeLessThan(privadoB?.area.x ?? 0);
-    expect(privadoA?.puertas).toHaveLength(1);
-    expect(privadoB?.puertas).toHaveLength(1);
+    expect(izquierda.length).toBeGreaterThanOrEqual(1);
+    expect(derecha.length).toBeGreaterThanOrEqual(1);
+    for (const sala of resto.filter((a) => a.tipo === 'sala')) expect(sala.puertas).toHaveLength(1);
+    const alto = (a: Ambiente) => a.limites.y + a.limites.alto;
+    expect(Math.max(...izquierda.map(alto))).toBeGreaterThanOrEqual(alto(salon as Ambiente));
   });
 
-  it('un sector solo cierra su contorno con paredes exteriores', () => {
-    const [terraza] = asignarTipos([sector(1, 'Salón', 4), sector(2, 'Terraza', 3)]).slice(1);
+  it('el reparto equilibra la cantidad de mesas de cada lado', () => {
+    const [, ...resto] = asignarTipos([
+      sector(1, 'Salón', 8),
+      sector(2, 'A', 5),
+      sector(3, 'B', 3),
+      sector(4, 'C', 2),
+    ]);
 
-    const [solo] = generarPlano(
+    const { izquierda, derecha } = repartirSectores(resto);
+
+    expect(izquierda.map((s) => s.nombre)).toEqual(['A']);
+    expect(derecha.map((s) => s.nombre)).toEqual(['B', 'C']);
+  });
+
+  it('un sector solo ocupa todo el ancho y cierra su contorno hacia afuera', () => {
+    const [, terraza] = asignarTipos([sector(1, 'Salón', 4), sector(2, 'Terraza', 3)]);
+    const [salonSolo] = asignarTipos([sector(1, 'Salón', 4)]);
+
+    const [soloTerraza] = generarPlano(
       [terraza as ReturnType<typeof asignarTipos>[number]],
       640,
       1,
     ).ambientes;
+    const [soloSalon] = generarPlano(
+      [salonSolo as ReturnType<typeof asignarTipos>[number]],
+      640,
+      1,
+    ).ambientes;
 
-    expect(solo?.paredesInteriores).toEqual([]);
-    expect(solo?.paredes.length).toBeGreaterThanOrEqual(2);
-    expect(solo?.baranda).toMatch(/ A /);
+    expect(soloTerraza?.paredesInteriores).toEqual([]);
+    expect(soloTerraza?.baranda).toMatch(/ A /);
+    expect(soloSalon?.limites.ancho).toBe(640 - 16);
+    expect(soloSalon?.paredes.length).toBeGreaterThanOrEqual(4);
+  });
+
+  it('si no entra en el ancho, el plano se ensancha (se desplaza dentro de la tarjeta)', () => {
+    const sectores = asignarTipos([sector(1, 'Salón', 8, 8), sector(2, 'Terraza', 4, 8)]);
+
+    expect(generarPlano(sectores, 200, 0.6).ancho).toBeGreaterThan(200);
   });
 
   it('agruparPorSector + generarPlano dibuja todas las mesas', () => {
@@ -250,5 +289,9 @@ describe('generarPlano', () => {
     const plano = generarPlano(asignarTipos(agruparPorSector(mesas)), 375, 0.6);
 
     expect(plano.ambientes.flatMap((a) => a.mesas)).toHaveLength(7);
+  });
+
+  it('sin sectores no dibuja ambientes', () => {
+    expect(generarPlano([], 640, 1).ambientes).toEqual([]);
   });
 });

@@ -104,6 +104,37 @@ export interface SeccionCarta {
   productos: ProductoCarta[];
 }
 
+// Carta pública para el cliente (EXT-01): sin estados ni otros datos internos.
+
+export type TipoPromocion = 'PORCENTAJE' | 'PRECIO_FIJO' | 'NXM';
+
+export interface PromocionCartaPublica {
+  nombre: string;
+  descripcion: string | null;
+  tipo: TipoPromocion;
+}
+
+/** `precio_promocional` es lo que cobraría hoy la comanda por una unidad, o `null`. */
+export interface ProductoCartaPublica extends Omit<ProductoCarta, 'estado'> {
+  precio_promocional: string | null;
+  promociones: PromocionCartaPublica[];
+}
+
+export interface MenuEjecutivoCartaPublica {
+  id: number;
+  nombre: string;
+  descripcion: string | null;
+  precio_fijo: string;
+  productos: string[];
+}
+
+export interface SeccionCartaPublica {
+  id: number;
+  nombre: string;
+  productos: ProductoCartaPublica[];
+  menus_ejecutivos: MenuEjecutivoCartaPublica[];
+}
+
 // Reporte de productos más vendidos (HU-M1-15). Nombres de campo del backend.
 
 export type DiaSemana =

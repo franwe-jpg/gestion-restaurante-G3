@@ -7,8 +7,9 @@ export interface UnidadesDeLinea {
 }
 
 /**
- * Reparte las unidades de una línea en tres estados (HU-M4-12, L7). La cantidad lista es
- * independiente de la entregada: una línea puede tener menos listas que entregadas.
+ * Reparte las unidades de una línea en tres estados (HU-M4-12, L7). Lo entregado también
+ * está listo: el servidor mantiene `cantidad_lista >= cantidad_entregada`, y si un dato
+ * viejo no lo cumple, lo entregado igual cuenta como listo.
  */
 export function unidadesDeLinea(
   detalle: Pick<DetalleEntrega, 'cantidad' | 'cantidad_entregada' | 'cantidad_lista'>,

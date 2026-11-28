@@ -340,15 +340,38 @@ def test_marcar_listo_con_entrega_parcial_devuelve_true(
     assert _leer_listo(db, detalle) == (8, 6)
 
 
-def test_marcar_listo_menor_que_entregado_devuelve_true(
+def test_marcar_listo_menor_que_entregado_devuelve_false_sin_cambios(
     db: Session, comanda_con_lineas: Comanda
 ) -> None:
     detalle = comanda_con_lineas.detalles[1]
     repository.registrar_entrega(db, comanda_con_lineas.id, detalle.id, 6)
 
-    assert repository.marcar_listo(db, comanda_con_lineas.id, detalle.id, 2) is True
+    assert repository.marcar_listo(db, comanda_con_lineas.id, detalle.id, 2) is False
 
-    assert _leer_listo(db, detalle) == (2, 6)
+    assert _leer_listo(db, detalle) == (6, 6)
+
+
+def test_registrar_entrega_sube_cantidad_lista_si_queda_por_debajo(
+    db: Session, comanda_con_lineas: Comanda
+) -> None:
+    detalle = comanda_con_lineas.detalles[1]
+    repository.marcar_listo(db, comanda_con_lineas.id, detalle.id, 2)
+
+    assert repository.registrar_entrega(db, comanda_con_lineas.id, detalle.id, 5) is True
+
+    assert _leer_listo(db, detalle) == (5, 5)
+
+
+def test_registrar_entrega_menor_o_bajada_conserva_cantidad_lista(
+    db: Session, comanda_con_lineas: Comanda
+) -> None:
+    detalle = comanda_con_lineas.detalles[1]
+    repository.marcar_listo(db, comanda_con_lineas.id, detalle.id, 8)
+    repository.registrar_entrega(db, comanda_con_lineas.id, detalle.id, 6)
+
+    assert repository.registrar_entrega(db, comanda_con_lineas.id, detalle.id, 1) is True
+
+    assert _leer_listo(db, detalle) == (8, 1)
 
 
 def test_marcar_listo_mayor_que_cantidad_devuelve_false_sin_cambios(
@@ -371,7 +394,7 @@ def test_marcar_listo_linea_entregada_por_completo_devuelve_false_sin_cambios(
 
     assert repository.marcar_listo(db, comanda_con_lineas.id, detalle.id, valor) is False
 
-    assert _leer_listo(db, detalle) == (2, 3)
+    assert _leer_listo(db, detalle) == (3, 3)
 
 
 @pytest.mark.parametrize("estado", ["CERRADA", "ANULADA"])

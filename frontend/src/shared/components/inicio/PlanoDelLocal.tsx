@@ -37,8 +37,12 @@ function AmbienteDelPlano({
   return (
     <section className="contents">
       <h3
-        className="absolute text-[11px] leading-none font-bold tracking-[.08em] text-gray-500 uppercase"
-        style={{ left: ambiente.etiqueta.x, top: ambiente.etiqueta.y }}
+        className="absolute truncate text-[11px] leading-none font-bold tracking-[.08em] text-gray-500 uppercase"
+        style={{
+          left: ambiente.etiqueta.x,
+          top: ambiente.etiqueta.y,
+          maxWidth: ambiente.limites.ancho - 16,
+        }}
       >
         {ambiente.sector.nombre}
       </h3>
@@ -57,8 +61,9 @@ function AmbienteDelPlano({
 }
 
 /**
- * Plano generado del local, como un croquis de arquitecto (ver `planoDelLocal.ts`). Con todos
- * los sectores es compacto; con uno solo se dibuja ese ambiente, más grande.
+ * Plano apaisado del local, como un croquis de arquitecto (ver `logicaPlanoDelLocal.ts`). Con
+ * todos los sectores es compacto; con uno solo se dibuja ese ambiente, más grande. Si no entra en
+ * el ancho (pantallas chicas), se desplaza en horizontal dentro de la tarjeta.
  */
 export function PlanoDelLocal({
   sectores,
@@ -81,20 +86,21 @@ export function PlanoDelLocal({
       role="group"
       aria-label="Plano del local"
       data-compacto={String(compacto)}
-      className="relative w-full overflow-hidden"
-      style={{ height: plano.alto }}
+      className="w-full overflow-x-auto overflow-y-hidden"
     >
-      <ContornoDelPlano plano={plano} />
-      {plano.ambientes.map((ambiente) => (
-        <AmbienteDelPlano
-          key={ambiente.sector.id}
-          ambiente={ambiente}
-          estado={estado}
-          escala={escala}
-          seleccionadaId={seleccionadaId}
-          onElegir={onElegir}
-        />
-      ))}
+      <div className="relative" style={{ width: plano.ancho, height: plano.alto }}>
+        <ContornoDelPlano plano={plano} />
+        {plano.ambientes.map((ambiente) => (
+          <AmbienteDelPlano
+            key={ambiente.sector.id}
+            ambiente={ambiente}
+            estado={estado}
+            escala={escala}
+            seleccionadaId={seleccionadaId}
+            onElegir={onElegir}
+          />
+        ))}
+      </div>
     </div>
   );
 }
