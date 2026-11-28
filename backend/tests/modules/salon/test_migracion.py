@@ -129,7 +129,7 @@ def test_downgrade_hasta_antes_de_sectores_elimina_sectores_y_conserva_las_tabla
 COLUMNAS_MESAS = {"id", "numero", "capacidad", "sector_id", "estado"}
 CHECK_NUMERO = "ck_mesas_numero_positivo"
 CHECK_CAPACIDAD = "ck_mesas_capacidad_positiva"
-UNICO_MESAS = "ux_mesas_sector_numero"
+UNICO_MESAS = "ux_mesas_numero"
 
 
 def _inspeccionar_mesas(url: str) -> tuple[set[str], dict[str, dict], list[dict]]:
@@ -195,7 +195,7 @@ def test_upgrade_crea_mesas_con_columnas_fk_y_restricciones(
     unico = next(
         restriccion for restriccion in restricciones["unicos"] if restriccion["name"] == UNICO_MESAS
     )
-    assert unico["column_names"] == ["sector_id", "numero"]
+    assert unico["column_names"] == ["numero"]
 
 
 @pytest.mark.parametrize(
@@ -216,7 +216,7 @@ def test_upgrade_impone_los_check_de_numero_y_capacidad(
     get_settings.cache_clear()
 
 
-def test_upgrade_impone_la_unicidad_del_numero_por_sector(
+def test_upgrade_impone_la_unicidad_del_numero_en_todo_el_local(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     url, config = _preparar_base(tmp_path, monkeypatch, "unico-mesas.db")
@@ -224,10 +224,58 @@ def test_upgrade_impone_la_unicidad_del_numero_por_sector(
     _insertar_sector(url, "Salón principal", "salón principal")
     _insertar_sector(url, "Terraza", "terraza")
     _insertar_mesa(url, sector_id=1, numero=3)
-    _insertar_mesa(url, sector_id=2, numero=3)
 
     with pytest.raises(IntegrityError):
+        _insertar_mesa(url, sector_id=2, numero=3)
+    with pytest.raises(IntegrityError):
         _insertar_mesa(url, sector_id=1, numero=3)
+    get_settings.cache_clear()
+
+
+REVISION_NUMERO_UNICO = "f6c8e0a2b4d6"
+REVISION_PREVIA_NUMERO_UNICO = "e5b7d9f1a3c5"
+
+
+def _numeros_por_sector(url: str) -> list[tuple[int, int, int]]:
+    motor = crear_motor(url)
+    with motor.connect() as conexion:
+        filas = conexion.execute(text("SELECT id, sector_id, numero FROM mesas ORDER BY id"))
+        resultado = [tuple(fila) for fila in filas]
+    motor.dispose()
+    return resultado
+
+
+def test_migracion_numero_unico_renumera_por_sector_y_numero(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    url, config = _preparar_base(tmp_path, monkeypatch, "renumera-mesas.db")
+    command.upgrade(config, REVISION_PREVIA_NUMERO_UNICO)
+    _insertar_sector(url, "Salón principal", "salón principal")
+    _insertar_sector(url, "Terraza", "terraza")
+    for sector_id, numero in ((2, 9), (1, 2), (2, 1), (1, 1), (1, 9)):
+        _insertar_mesa(url, sector_id=sector_id, numero=numero)
+
+    command.upgrade(config, REVISION_NUMERO_UNICO)
+
+    # Sector 1: mesas 1, 2, 9 -> 1, 2, 3; sector 2: mesas 1, 9 -> 4, 5.
+    assert _numeros_por_sector(url) == [(1, 2, 5), (2, 1, 2), (3, 2, 4), (4, 1, 1), (5, 1, 3)]
+    get_settings.cache_clear()
+
+
+def test_migracion_numero_unico_downgrade_vuelve_a_unicidad_por_sector(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    url, config = _preparar_base(tmp_path, monkeypatch, "baja-numero-unico.db")
+    command.upgrade(config, "head")
+    _insertar_sector(url, "Salón principal", "salón principal")
+    _insertar_sector(url, "Terraza", "terraza")
+    _insertar_mesa(url, sector_id=1, numero=1)
+
+    command.downgrade(config, REVISION_PREVIA_NUMERO_UNICO)
+    _insertar_mesa(url, sector_id=2, numero=1)
+
+    with pytest.raises(IntegrityError):
+        _insertar_mesa(url, sector_id=1, numero=1)
     get_settings.cache_clear()
 
 

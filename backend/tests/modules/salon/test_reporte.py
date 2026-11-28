@@ -192,7 +192,7 @@ def test_generar_reporte_filtra_por_sector(db, fabrica_mozo, fabrica_sector, fab
     salon = fabrica_sector("Salón")
     terraza = fabrica_sector("Terraza")
     mesa_salon = fabrica_mesa(salon, numero=1)
-    mesa_terraza = fabrica_mesa(terraza, numero=1)
+    mesa_terraza = fabrica_mesa(terraza, numero=2)
     ana = fabrica_mozo(dni="30111111", nombre="Ana", apellido="Pérez")
     beto = fabrica_mozo(dni="30222222", nombre="Beto", apellido="Gómez")
     _pedido(db, ana.id, mesa_salon.id)

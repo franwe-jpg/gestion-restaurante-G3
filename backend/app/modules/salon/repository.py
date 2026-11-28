@@ -29,10 +29,9 @@ def eliminar(db: Session, mesa: Mesa) -> None:
     db.delete(mesa)
 
 
-def existe_numero_en_sector(
-    db: Session, sector_id: int, numero: int, excluir_id: int | None = None
-) -> bool:
-    consulta = select(Mesa.id).where(Mesa.sector_id == sector_id, Mesa.numero == numero)
+def existe_numero_mesa(db: Session, numero: int, excluir_id: int | None = None) -> bool:
+    """Indica si otra mesa del restaurante ya usa `numero`; el número es único en todo el local."""
+    consulta = select(Mesa.id).where(Mesa.numero == numero)
     if excluir_id is not None:
         consulta = consulta.where(Mesa.id != excluir_id)
     return db.scalar(consulta.limit(1)) is not None

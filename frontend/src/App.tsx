@@ -1,4 +1,4 @@
-import { lazy, type ReactNode } from 'react';
+import { lazy, Suspense, type ReactNode } from 'react';
 import { Route, Routes } from 'react-router-dom';
 
 import { LoginPage } from './shared/auth/LoginPage';
@@ -7,6 +7,7 @@ import { RutaConPermiso } from './shared/auth/RutaConPermiso';
 import { RutaProtegida } from './shared/auth/RutaProtegida';
 import { ComponentesPage } from './shared/components/ComponentesPage';
 import { AppProviders } from './shared/components/AppProviders';
+import { CargandoPagina } from './shared/components/CargandoPagina';
 import { EstadoBackend } from './shared/components/EstadoBackend';
 import { ForbiddenPage } from './shared/components/ForbiddenPage';
 import { Inicio } from './shared/components/Inicio';
@@ -25,6 +26,12 @@ const ProductosPage = lazy(() =>
 const CartaPage = lazy(() =>
   import('./modules/productos/pages/CartaPage').then((modulo) => ({
     default: modulo.CartaPage,
+  })),
+);
+
+const CartaPublicaPage = lazy(() =>
+  import('./modules/productos/pages/CartaPublicaPage').then((modulo) => ({
+    default: modulo.CartaPublicaPage,
   })),
 );
 
@@ -102,6 +109,15 @@ export default function App() {
     <AppProviders>
       <Routes>
         <Route path="/login" element={<LoginPage />} />
+        {/* Carta para el cliente (EXT-01): pública, fuera del menú y sin sesión. */}
+        <Route
+          path="/carta"
+          element={
+            <Suspense fallback={<CargandoPagina />}>
+              <CartaPublicaPage />
+            </Suspense>
+          }
+        />
         <Route element={<RutaProtegida />}>
           <Route path="/" element={<AppShell />}>
             <Route index element={<Inicio />} />

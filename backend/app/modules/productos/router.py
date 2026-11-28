@@ -10,7 +10,7 @@ from pydantic import BaseModel, ValidationError
 from sqlalchemy.orm import Session
 
 from app.database import get_db
-from app.modules.productos import imagenes, service
+from app.modules.productos import carta_publica, imagenes, service
 from app.modules.productos.schemas import (
     BebidaCrear,
     BebidaModificar,
@@ -25,6 +25,7 @@ from app.modules.productos.schemas import (
     ProductoSalida,
     ReporteProductosMasVendidos,
     SeccionCarta,
+    SeccionCartaPublica,
     SeccionCrear,
     SeccionListado,
     SeccionModificar,
@@ -204,6 +205,22 @@ def listar_productos(
 @router.get("/carta", dependencies=[requiere(Permiso.CARTA_VER)])
 def listar_carta(db: Sesion, filtro: Annotated[FiltroCarta, Query()]) -> Pagina[SeccionCarta]:
     return service.listar_carta(db, filtro, filtro.estado_elegido())
+
+
+# Carta para el cliente (EXT-01): rutas públicas a propósito, sin `requiere(...)`.
+@router.get("/carta/publica")
+def listar_carta_publica(db: Sesion) -> list[SeccionCartaPublica]:
+    return carta_publica.listar_carta_publica(db)
+
+
+@router.get("/carta/publica/pdf")
+def descargar_carta_publica_pdf(db: Sesion) -> Response:
+    archivo = carta_publica.generar_pdf_carta(db)
+    return Response(
+        content=archivo.contenido,
+        media_type="application/pdf",
+        headers={"Content-Disposition": f'attachment; filename="{archivo.nombre}"'},
+    )
 
 
 @router.get("/reportes/productos-mas-vendidos", dependencies=[requiere(Permiso.REPORTES_VER)])

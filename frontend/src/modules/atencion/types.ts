@@ -49,10 +49,6 @@ export interface FiltroComandas {
 export interface DetallePendiente extends DetalleComandaCrear {
   id: number;
 }
-export interface PendientesComanda {
-  comanda_id: number;
-  pendientes: DetallePendiente[];
-}
 /** HU-M4-08: entrega por cantidad de cada línea; el estado lo deriva el servidor. */
 export interface DetalleEntrega extends DetallePendiente {
   cantidad_entregada: number;

@@ -14,7 +14,6 @@ import type {
   MesaSeleccionable,
   MozoSeleccionable,
   ProductoSeleccionable,
-  PendientesComanda,
   ReporteComandasTicketPromedio,
   TurnoReporteComandas,
 } from './types';
@@ -53,10 +52,6 @@ export function asignarMozoComanda(id: number, mozoId: number): Promise<Respuest
 
 export function reabrirComanda(id: number): Promise<RespuestaApi<Comanda>> {
   return clienteHttp.post<Comanda, Record<string, never>>(`/comandas/${id}/reabrir`, {});
-}
-
-export function consultarPendientes(id: number): Promise<RespuestaApi<PendientesComanda>> {
-  return clienteHttp.get<PendientesComanda>(`/comandas/${id}/pendientes`);
 }
 
 export function consultarEntregas(id: number): Promise<RespuestaApi<EntregasComanda>> {

@@ -12,13 +12,8 @@ import type { EstadoPaginacion } from '../../../shared/hooks/usePaginacion';
 import type { Chef, Mesa, Mozo, Sector } from '../types';
 
 import { ChefsTabla } from './ChefsTabla';
-import { FiltrosDeMesas } from './FiltrosDeMesas';
-import { useFiltrosDeMesas } from './useFiltrosDeMesas';
-import { MesasTabla } from './MesasTabla';
 import { MozosTabla } from './MozosTabla';
-import { PlanoDelSalon } from './PlanoDelSalon';
-import { ResumenDelSalon } from './ResumenDelSalon';
-import { SectoresTabla } from './SectoresTabla';
+import { SectoresConMesas } from './SectoresConMesas';
 import { useBajaChef } from './useBajaChef';
 import { useBajaMesa } from './useBajaMesa';
 import { useBajaMozo } from './useBajaMozo';
@@ -88,126 +83,46 @@ export interface SeccionSectoresProps {
   onEliminar?: (sector: Sector) => void;
 }
 
-function SeccionSectores({ paginacion, ...tabla }: SeccionSectoresProps) {
+interface SeccionSectoresYMesasProps extends SeccionSectoresProps {
+  refrescoMesas: number;
+  gestiona: boolean;
+  puedeAbrirComanda: boolean;
+  onEditarMesa: (mesa: Mesa) => void;
+}
+
+/** Una sola pestaña: cada sector se despliega y muestra el detalle de sus mesas. */
+function SeccionSectoresYMesas({
+  paginacion,
+  refrescoMesas,
+  gestiona,
+  puedeAbrirComanda,
+  onEditarMesa,
+  ...sectores
+}: SeccionSectoresYMesasProps) {
+  const mesas = useMesasDelSalon(refrescoMesas);
+  const { eliminar } = useBajaMesa({ onEliminada: mesas.recargar });
+  const navegar = useNavigate();
   return (
     <SeccionListado
       paginacion={paginacion}
-      filas={tabla.sectores}
+      filas={sectores.sectores}
       nombreArchivo="sectores"
       etiqueta="sectores"
       etiquetaSingular="sector"
     >
-      <SectoresTabla {...tabla} />
-    </SeccionListado>
-  );
-}
-
-interface SeccionMesasProps {
-  mesas: Mesa[];
-  sectores: Sector[];
-  cargando: boolean;
-  error: string | null;
-  recargar: () => void;
-  paginacion: EstadoPaginacion;
-  gestiona: boolean;
-  puedeAbrirComanda: boolean;
-  onEditar: (mesa: Mesa) => void;
-}
-
-interface ContenidoMesasProps {
-  mesasFiltradas: Mesa[];
-  cargando: boolean;
-  error: string | null;
-  recargar: () => void;
-  gestiona: boolean;
-  puedeAbrirComanda: boolean;
-  eliminar: (mesa: Pick<Mesa, 'id' | 'numero'>) => void;
-  onEditar: (mesa: Mesa) => void;
-}
-
-function ContenidoMesas({
-  mesasFiltradas,
-  cargando,
-  error,
-  recargar,
-  gestiona,
-  puedeAbrirComanda,
-  eliminar,
-  onEditar,
-}: ContenidoMesasProps) {
-  const navegar = useNavigate();
-  const abrirComanda = puedeAbrirComanda
-    ? (mesa: Mesa) => navegar(`/atencion?mesa=${mesa.id}`)
-    : undefined;
-  return (
-    <div className="space-y-6">
-      <PlanoDelSalon
-        mesas={mesasFiltradas}
-        gestiona={gestiona}
-        puedeAbrirComanda={puedeAbrirComanda}
-        onEditar={gestiona ? onEditar : undefined}
-        onEliminar={gestiona ? (mesa) => void eliminar(mesa) : undefined}
-        onAbrirComanda={abrirComanda}
-      />
-      <section aria-label="Detalle de mesas" className="space-y-2">
-        <h3 className="text-sm font-semibold text-slate-700">Detalle de mesas</h3>
-        <MesasTabla
-          mesas={mesasFiltradas}
-          cargando={cargando}
-          error={error}
-          onReintentar={recargar}
-          onEditar={gestiona ? onEditar : undefined}
-          onEliminar={gestiona ? (mesa) => void eliminar(mesa) : undefined}
-          onAbrirComanda={abrirComanda}
-        />
-      </section>
-    </div>
-  );
-}
-
-function SeccionMesas({
-  mesas,
-  sectores,
-  cargando,
-  error,
-  recargar,
-  paginacion,
-  gestiona,
-  puedeAbrirComanda,
-  onEditar,
-}: SeccionMesasProps) {
-  const filtros = useFiltrosDeMesas(mesas);
-  const { eliminar } = useBajaMesa({ onEliminada: recargar });
-
-  return (
-    <SeccionListado
-      paginacion={paginacion}
-      filas={filtros.mesasFiltradas}
-      nombreArchivo="mesas"
-      etiqueta="mesas"
-      etiquetaSingular="mesa"
-      encabezado={
-        <FiltrosDeMesas
-          sectores={sectores}
-          sectorId={filtros.sectorId}
-          estado={filtros.estado}
-          visibles={filtros.mesasFiltradas.length}
-          total={mesas.length}
-          onCambiarSector={filtros.cambiarSector}
-          onCambiarEstado={filtros.cambiarEstado}
-          onLimpiar={filtros.limpiar}
-        />
-      }
-    >
-      <ContenidoMesas
-        mesasFiltradas={filtros.mesasFiltradas}
-        cargando={cargando}
-        error={error}
-        recargar={recargar}
-        gestiona={gestiona}
-        puedeAbrirComanda={puedeAbrirComanda}
-        eliminar={(mesa) => void eliminar(mesa)}
-        onEditar={onEditar}
+      <SectoresConMesas
+        {...sectores}
+        mesas={mesas.mesas}
+        accionesMesas={{
+          cargando: mesas.cargando,
+          error: mesas.error,
+          onReintentar: mesas.recargar,
+          onEditar: gestiona ? onEditarMesa : undefined,
+          onEliminar: gestiona ? (mesa) => void eliminar(mesa) : undefined,
+          onAbrirComanda: puedeAbrirComanda
+            ? (mesa) => navegar(`/atencion?mesa=${mesa.id}`)
+            : undefined,
+        }}
       />
     </SeccionListado>
   );
@@ -289,21 +204,13 @@ export interface SeccionesDelSalonProps extends Omit<SeccionSectoresProps, 'onEd
   onEditarChef: (chef: Chef) => void;
 }
 
-interface PestaniasProps extends SeccionesDelSalonProps {
-  mesas: Mesa[];
-  mesasCargando: boolean;
-  mesasError: string | null;
-  recargarMesas: () => void;
-  paginacionMesas: EstadoPaginacion;
-}
-
-function construirPestanias(props: PestaniasProps): TabItem[] {
+function construirPestanias(props: SeccionesDelSalonProps): TabItem[] {
   const base: TabItem[] = [
     {
       id: 'sectores',
-      etiqueta: 'Sectores',
+      etiqueta: 'Sectores y mesas',
       contenido: (
-        <SeccionSectores
+        <SeccionSectoresYMesas
           sectores={props.sectores}
           cargando={props.cargando}
           error={props.error}
@@ -311,23 +218,10 @@ function construirPestanias(props: PestaniasProps): TabItem[] {
           onReintentar={props.onReintentar}
           onEditar={props.gestiona ? props.onEditarSector : undefined}
           onEliminar={props.gestiona ? props.onEliminar : undefined}
-        />
-      ),
-    },
-    {
-      id: 'mesas',
-      etiqueta: 'Mesas',
-      contenido: (
-        <SeccionMesas
-          mesas={props.mesas}
-          sectores={props.sectores}
-          cargando={props.mesasCargando}
-          error={props.mesasError}
-          recargar={props.recargarMesas}
-          paginacion={props.paginacionMesas}
+          refrescoMesas={props.refrescoMesas}
           gestiona={props.gestiona}
           puedeAbrirComanda={props.puedeAbrirComanda}
-          onEditar={props.onEditarMesa}
+          onEditarMesa={props.onEditarMesa}
         />
       ),
     },
@@ -350,27 +244,11 @@ function construirPestanias(props: PestaniasProps): TabItem[] {
 
 /** Pestañas del módulo: sectores y mesas para quien consulta; mozos y chefs solo para quien gestiona. */
 export function SeccionesDelSalon(props: SeccionesDelSalonProps) {
-  const mesasDelSalon = useMesasDelSalon(props.refrescoMesas);
-
   return (
-    <div className="space-y-6">
-      <ResumenDelSalon
-        sectores={props.sectores}
-        mesas={mesasDelSalon.mesas}
-        cargando={mesasDelSalon.cargando || props.cargando}
-      />
-      <Tabs
-        valor={props.pestania}
-        onCambiar={props.onCambiarPestania}
-        items={construirPestanias({
-          ...props,
-          mesas: mesasDelSalon.mesas,
-          mesasCargando: mesasDelSalon.cargando,
-          mesasError: mesasDelSalon.error,
-          recargarMesas: mesasDelSalon.recargar,
-          paginacionMesas: mesasDelSalon.paginacion,
-        })}
-      />
-    </div>
+    <Tabs
+      valor={props.pestania}
+      onCambiar={props.onCambiarPestania}
+      items={construirPestanias(props)}
+    />
   );
 }

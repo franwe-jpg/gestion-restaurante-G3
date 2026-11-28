@@ -49,3 +49,19 @@ it('cada acceso exige su propio permiso de operación', () => {
   expect(screen.queryByRole('link', { name: 'Nueva comanda' })).not.toBeInTheDocument();
   expect(screen.getByRole('link', { name: 'Nueva reserva' })).toBeInTheDocument();
 });
+
+it('ofrece «Facturar» hacia /pagos?facturar=1 solo con permiso de pagos', () => {
+  renderizar();
+
+  expect(screen.getByRole('link', { name: 'Facturar' })).toHaveAttribute(
+    'href',
+    '/pagos?facturar=1',
+  );
+});
+
+it('sin PAGOS_OPERAR no ofrece «Facturar»', () => {
+  usarRoles(['CHEF']);
+  renderizar();
+
+  expect(screen.queryByRole('link', { name: 'Facturar' })).not.toBeInTheDocument();
+});

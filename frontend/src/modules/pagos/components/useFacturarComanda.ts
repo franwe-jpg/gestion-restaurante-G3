@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 
 import { useToast } from '../../../shared/hooks/useToast';
-import { generarFactura, previsualizarFactura } from '../api';
+import { cerrarComanda, generarFactura, previsualizarFactura } from '../api';
 import type { FacturaPrevia } from '../types';
 
 import { normalizarImporte, validarImporte } from './validarCobro';
@@ -21,7 +21,7 @@ interface ResultadoPrevia {
 async function pedirPrevia(comanda: string): Promise<ResultadoPrevia> {
   const id = Number(comanda);
   if (!Number.isInteger(id) || id <= 0) {
-    return { errores: { comanda: 'Ingresá el número de la comanda.' } };
+    return { errores: { comanda: 'Elegí una comanda.' } };
   }
   const respuesta = await previsualizarFactura(id);
   if (respuesta.exito && respuesta.datos) return { previa: respuesta.datos, errores: {} };
@@ -93,9 +93,16 @@ export function useFacturarComanda({
   const { comanda, previa, medioPagoId, importe, setErrores, setPrevia, setImporte } = estado;
   const [enviando, setEnviando] = useState(false);
 
-  const verFactura = async () => {
+  /** Con una comanda ABIERTA, primero la cierra (entrega todo y libera la mesa). */
+  const verFactura = async (cerrarAntes = false) => {
     if (enviando) return;
     setEnviando(true);
+    const cierre = cerrarAntes ? await cerrarComanda(Number(comanda)) : null;
+    if (cierre !== null && !cierre.exito) {
+      setEnviando(false);
+      setErrores({ general: cierre.error ?? 'No se pudo cerrar la comanda' });
+      return;
+    }
     const resultado = await pedirPrevia(comanda);
     setEnviando(false);
     setErrores(resultado.errores);

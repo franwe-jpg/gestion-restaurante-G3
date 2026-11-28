@@ -1,16 +1,18 @@
-import { ChefHat } from 'lucide-react';
 import { useState, type FormEvent } from 'react';
 import { Navigate, useLocation, useNavigate } from 'react-router-dom';
 
+import { LogoFogon } from '../components/LogoFogon';
 import { Alert } from '../components/ui/alert';
 import { Button } from '../components/ui/button';
 import { FormField } from '../components/ui/form-field';
 import { Input } from '../components/ui/input';
 import { BotonTema } from '../components/layout/BotonTema';
+import { PieDePagina } from '../components/layout/PieDePagina';
 
 import { CredencialesPrueba } from './CredencialesPrueba';
 import { origenDeLogin } from './origen';
 import { useSesion } from './useSesion';
+import { NOMBRE_RESTAURANTE } from '../marca';
 
 interface ErroresLogin {
   correo?: string;
@@ -29,9 +31,9 @@ function PanelDeMarca() {
     <section className="flex flex-1 basis-[420px] flex-col justify-between gap-8 bg-slate-900 p-12 text-slate-50 dark:bg-[#0b1220] dark:text-[#e2e8f0]">
       <div className="flex items-center gap-3">
         <span className="flex h-11 w-11 items-center justify-center rounded-lg bg-amber-700 text-[#fff]">
-          <ChefHat className="h-6 w-6" aria-hidden="true" />
+          <LogoFogon className="h-6 w-6" />
         </span>
-        <span className="text-xl font-bold">GastroAdmin</span>
+        <span className="text-xl font-bold">{NOMBRE_RESTAURANTE}</span>
       </div>
       <div className="max-w-md">
         <h1 className="text-4xl font-extrabold leading-tight">Gestión del restaurante</h1>
@@ -143,7 +145,7 @@ export function LoginPage() {
   if (usuario !== null) return <Navigate to={origen} replace />;
 
   return (
-    <div className="relative flex min-h-screen flex-wrap bg-slate-50">
+    <div className="relative flex min-h-screen flex-wrap bg-slate-50 pb-12">
       <div className="absolute right-4 top-4 z-10">
         <BotonTema />
       </div>
@@ -156,6 +158,7 @@ export function LoginPage() {
           )}
         </div>
       </section>
+      <PieDePagina />
     </div>
   );
 }

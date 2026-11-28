@@ -1,6 +1,7 @@
-// Plano generado del local (S4-06). `Mesa` no guarda posición ni el local tiene geometría, así que
-// el contorno se arma con reglas fijas: salón con entrada, cocina y barra; salas rectangulares
-// que alternan de lado; terraza con baranda curva. Todo en px del plano.
+// Plano generado del local (S4-06), apaisado. `Mesa` no guarda posición ni el local tiene
+// geometría, así que el croquis sale de reglas fijas: el salón al centro, con la entrada en el
+// medio de la pared de arriba, la barra y la cocina; los demás sectores apilados en una columna a
+// cada lado, repartidos para que el plano quede lo más bajo posible. Todo en px del plano.
 import { formaDeMesa } from './logicaMapaDelLocal';
 import type {
   Abertura,
@@ -23,10 +24,13 @@ import type {
 export const ANCHO_POR_DEFECTO = 640;
 const ANCHO_ANGOSTO = 480;
 const MARGEN = 8;
-const RELLENO = 10;
-const ALTO_FILA = 130;
-const ALTO_ETIQUETA = 26;
-const HUECO_ENTRE_MESAS = 12;
+/** Lugar arriba del plano para el cartel «Entrada». */
+const MARGEN_ARRIBA = 22;
+const RELLENO = 8;
+const ALTO_FILA = 100;
+const ALTO_ETIQUETA = 18;
+const HUECO_ENTRE_MESAS = 8;
+const ANCHO_MINIMO_SECTOR = 104;
 const EXTERIOR = /terraza|patio|jard[ií]n|vereda|exterior|deck/i;
 
 /** Ancho de cada forma con sus sillas (ver `MesaDelMapa`). */
@@ -41,17 +45,7 @@ const ABAJO: Punto = { x: 0, y: 1 };
 const ARRIBA: Punto = { x: 0, y: -1 };
 const DERECHA: Punto = { x: 1, y: 0 };
 const IZQUIERDA: Punto = { x: -1, y: 0 };
-
-interface Marco {
-  x: number;
-  y: number;
-  ancho: number;
-  escala: number;
-  /** Ambiente de arriba, con el que comparte pared; `null` si es el primero. */
-  anterior: Rect | null;
-  /** Si es el último: cierra el contorno con su pared de abajo. */
-  cierra: boolean;
-}
+const SIN_TRAMOS: TramosDePared = { paredes: [], puertas: [], ventanas: [] };
 
 function limitar(valor: number, minimo: number, maximo: number): number {
   return Math.min(maximo, Math.max(minimo, Math.round(valor)));
@@ -59,13 +53,13 @@ function limitar(valor: number, minimo: number, maximo: number): number {
 
 export function escalaDelPlano(ancho: number, compacto: boolean): number {
   const angosto = ancho < ANCHO_ANGOSTO;
-  if (compacto) return angosto ? 0.6 : 0.78;
-  return angosto ? 0.75 : 1;
+  if (compacto) return angosto ? 0.6 : 0.72;
+  return angosto ? 0.75 : 0.95;
 }
 
 /**
  * Salón = el sector interior con más mesas; terraza = el primero con nombre de exterior (o el
- * primero que queda); el resto son salas. Orden del plano: salón, salas, terraza.
+ * primero que queda); el resto son salas. Orden: salón, salas, terraza.
  */
 export function asignarTipos(sectores: SectorDelMapa[]): SectorConTipo[] {
   const porNombre = [...sectores].sort((a, b) => a.nombre.localeCompare(b.nombre, 'es'));
@@ -82,29 +76,36 @@ export function asignarTipos(sectores: SectorDelMapa[]): SectorConTipo[] {
   ];
 }
 
-function anchoMayor(mesas: MesaDelMapa[]): number {
+/** Ancho de una celda de la grilla: la mesa más ancha del sector con sus sillas y un hueco. */
+function anchoDeCelda(mesas: MesaDelMapa[], escala: number): number {
   const anchos = mesas.map((m) => ANCHO_CON_SILLAS[formaDeMesa(m.capacidad).forma]);
-  return Math.max(ANCHO_CON_SILLAS.redonda, ...anchos);
+  return (Math.max(ANCHO_CON_SILLAS.redonda, ...anchos) + HUECO_ENTRE_MESAS) * escala;
+}
+
+function columnasQueEntran(mesas: MesaDelMapa[], ancho: number, escala: number): number {
+  const caben = Math.floor(ancho / anchoDeCelda(mesas, escala));
+  return Math.max(1, Math.min(mesas.length, caben));
 }
 
 /**
- * Grilla por número: 3 columnas si son más de 6 mesas y 2 si no, menos si no entran en el ancho.
- * Cada mesa queda en el centro de su celda; posiciones relativas al área.
+ * Grilla por número con tantas columnas como entren en el ancho. Cada mesa queda en el centro de
+ * su celda; con `altoDisponible`, el bloque se centra en vertical. Posiciones relativas al área.
  */
 export function distribuirEnArea(
   mesas: MesaDelMapa[],
   ancho: number,
   escala: number,
+  altoDisponible = 0,
 ): GrillaDeMesas {
   const ordenadas = [...mesas].sort((a, b) => a.numero - b.numero);
-  const caben = Math.floor(ancho / ((anchoMayor(ordenadas) + HUECO_ENTRE_MESAS) * escala));
-  const columnas = Math.max(1, Math.min(ordenadas.length > 6 ? 3 : 2, caben));
+  const columnas = columnasQueEntran(ordenadas, ancho, escala);
   const filas = Math.ceil(ordenadas.length / columnas);
   const fila = ALTO_FILA * escala;
+  const arriba = Math.max(0, (altoDisponible - filas * fila) / 2);
   const posiciones = ordenadas.map((mesa, indice) => ({
     mesa,
     x: (((indice % columnas) + 0.5) * ancho) / columnas,
-    y: (Math.floor(indice / columnas) + 0.5) * fila,
+    y: arriba + (Math.floor(indice / columnas) + 0.5) * fila,
   }));
   return { columnas, filas, alto: filas * fila, posiciones };
 }
@@ -155,68 +156,173 @@ function pared(desde: Punto, hasta: Punto, adentro: Punto, aberturas: Abertura[]
   return partirPared({ desde, hasta }, aberturas, adentro);
 }
 
-/** Ventana en `centro`, proporcional al `largo` libre de la pared y de hasta `maximo` px. */
-function ventana(centro: number, largo: number, maximo: number): Abertura[] {
-  const ancho = Math.min(maximo, largo * 0.35);
-  return ancho < 16 ? [] : [{ centro, ancho, tipo: 'ventana' }];
-}
-
+/** Ventana centrada, proporcional al `largo` de la pared y de hasta `maximo` px. */
 function ventanaCentrada(largo: number, maximo: number): Abertura[] {
-  return ventana(largo / 2, largo, maximo);
+  const ancho = Math.min(maximo, largo * 0.35);
+  return ancho < 16 ? [] : [{ centro: largo / 2, ancho, tipo: 'ventana' }];
 }
 
 function anchoDePuerta(escala: number): number {
   return Math.round(26 * escala + 10);
 }
 
-/**
- * Pared de arriba: si hay un ambiente encima, la parte común es interior y lleva la abertura (a
- * `fraccion` de su largo); lo que sobresale de uno u otro es exterior. Si no, es toda exterior.
- */
-function paredDeArriba(marco: Marco, abertura: Omit<Abertura, 'centro'>, fraccion: number) {
-  const { x, y, ancho, anterior } = marco;
-  const izquierda = anterior === null ? x : Math.max(x, anterior.x);
-  const derecha = anterior === null ? x + ancho : Math.min(x + ancho, anterior.x + anterior.ancho);
-  const comun = pared({ x: izquierda, y }, { x: derecha, y }, ABAJO, [
-    { ...abertura, centro: (derecha - izquierda) * fraccion },
-  ]);
-  if (anterior === null) return { exterior: comun, interiores: [] };
-  const inicio = Math.min(x, anterior.x);
-  const fin = Math.max(x + ancho, anterior.x + anterior.ancho);
-  const sobrantes = [
-    ...(inicio < izquierda ? [{ desde: { x: inicio, y }, hasta: { x: izquierda, y } }] : []),
-    ...(fin > derecha ? [{ desde: { x: derecha, y }, hasta: { x: fin, y } }] : []),
-  ];
-  return { exterior: { ...comun, paredes: sobrantes }, interiores: comun.paredes };
+function rectangulo({ x, y, ancho, alto }: Rect): string {
+  return `M ${x} ${y} H ${x + ancho} V ${y + alto} H ${x} Z`;
 }
 
 function desplazar(posiciones: PosicionEnPlano[], area: Punto): PosicionEnPlano[] {
   return posiciones.map((p) => ({ ...p, x: area.x + p.x, y: area.y + p.y }));
 }
 
-function rectangulo({ x, y, ancho, alto }: Rect): string {
-  return `M ${x} ${y} H ${x + ancho} V ${y + alto} H ${x} Z`;
+// --- Reparto de los sectores en tres columnas ------------------------------------------------
+
+type Lado = 'izquierda' | 'derecha';
+
+interface Reparto {
+  izquierda: SectorConTipo[];
+  derecha: SectorConTipo[];
 }
 
-/** Cocina rayada en la esquina de arriba a la derecha y barra a lo largo de la pared de arriba. */
-function bloquesDelSalon(marco: Marco, banda: number, inicioBarra: number): Bloque[] {
-  const { x, y, ancho, escala } = marco;
-  const anchoCocina = limitar(ancho * 0.26, 72, 170);
+/** De más a menos mesas, cada sector va a la columna con menos mesas; los empates, a la izquierda. */
+export function repartirSectores(sectores: SectorConTipo[]): Reparto {
+  const reparto: Reparto = { izquierda: [], derecha: [] };
+  const mesas = { izquierda: 0, derecha: 0 };
+  const porTamano = [...sectores].sort((a, b) => b.mesas.length - a.mesas.length);
+  for (const sector of porTamano) {
+    const lado: Lado = mesas.izquierda <= mesas.derecha ? 'izquierda' : 'derecha';
+    reparto[lado].push(sector);
+    mesas[lado] += sector.mesas.length;
+  }
+  const orden = (s: SectorConTipo) => sectores.indexOf(s);
+  reparto.izquierda.sort((a, b) => orden(a) - orden(b));
+  reparto.derecha.sort((a, b) => orden(a) - orden(b));
+  return reparto;
+}
+
+function bandaDelSalon(escala: number): number {
+  return Math.round(26 * escala + 14);
+}
+
+function cabecera(sector: SectorConTipo, escala: number): number {
+  return (sector.tipo === 'salon' ? bandaDelSalon(escala) : 0) + ALTO_ETIQUETA + 4;
+}
+
+function altoNatural(sector: SectorConTipo, ancho: number, escala: number): number {
+  const columnas = columnasQueEntran(sector.mesas, ancho - 2 * RELLENO, escala);
+  const filas = Math.ceil(sector.mesas.length / columnas);
+  return cabecera(sector, escala) + filas * ALTO_FILA * escala + RELLENO;
+}
+
+function altoDeColumna(sectores: SectorConTipo[], ancho: number, escala: number): number {
+  return sectores.reduce((total, s) => total + altoNatural(s, ancho, escala), 0);
+}
+
+/** Anchos posibles de una columna: de 1 a 3 celdas de su sector más ancho. */
+function anchosPosibles(sectores: SectorConTipo[], escala: number): number[] {
+  if (sectores.length === 0) return [0];
+  const celda = Math.max(...sectores.map((s) => anchoDeCelda(s.mesas, escala)));
+  return [1, 2, 3].map((k) => Math.max(ANCHO_MINIMO_SECTOR, Math.ceil(k * celda + 2 * RELLENO)));
+}
+
+interface Columnas {
+  izquierda: number;
+  centro: number;
+  derecha: number;
+  alto: number;
+}
+
+function evaluar(salon: SectorConTipo, reparto: Reparto, anchos: Columnas, escala: number) {
+  return Math.max(
+    altoNatural(salon, anchos.centro, escala),
+    altoDeColumna(reparto.izquierda, anchos.izquierda, escala),
+    altoDeColumna(reparto.derecha, anchos.derecha, escala),
+  );
+}
+
+/**
+ * Prueba los anchos posibles de las columnas laterales y se queda con el plano más bajo (a igual
+ * alto, el de salón más ancho). Si nada entra en `total`, usa los mínimos y el plano se ensancha.
+ */
+export function elegirColumnas(
+  salon: SectorConTipo,
+  reparto: Reparto,
+  total: number,
+  escala: number,
+): Columnas {
+  const minimoCentro = Math.max(
+    ANCHO_MINIMO_SECTOR,
+    Math.ceil(anchoDeCelda(salon.mesas, escala) * 2 + 2 * RELLENO),
+  );
+  let mejor: Columnas | null = null;
+  for (const izquierda of anchosPosibles(reparto.izquierda, escala)) {
+    for (const derecha of anchosPosibles(reparto.derecha, escala)) {
+      const centro = total - izquierda - derecha;
+      if (centro < minimoCentro) continue;
+      const opcion = { izquierda, centro, derecha, alto: 0 };
+      opcion.alto = evaluar(salon, reparto, opcion, escala);
+      if (mejor === null || opcion.alto < mejor.alto) mejor = opcion;
+    }
+  }
+  if (mejor !== null) return mejor;
+  const [izquierda = 0] = anchosPosibles(reparto.izquierda, escala);
+  const [derecha = 0] = anchosPosibles(reparto.derecha, escala);
+  const opcion = { izquierda, centro: minimoCentro, derecha, alto: 0 };
+  return { ...opcion, alto: evaluar(salon, reparto, opcion, escala) };
+}
+
+// --- Ambientes ---------------------------------------------------------------------------------
+
+/** Qué bordes del ambiente dan afuera del local (el resto se comparte con otro ambiente). */
+interface Bordes {
+  arriba: boolean;
+  abajo: boolean;
+  izquierda: boolean;
+  derecha: boolean;
+}
+
+interface Caja extends Rect {
+  bordes: Bordes;
+  escala: number;
+}
+
+function grillaDelAmbiente(sector: SectorConTipo, caja: Caja, cabeza: number) {
+  const area = {
+    x: caja.x + RELLENO,
+    y: caja.y + cabeza,
+    ancho: caja.ancho - 2 * RELLENO,
+    alto: caja.alto - cabeza - RELLENO,
+  };
+  const grilla = distribuirEnArea(sector.mesas, area.ancho, caja.escala, area.alto);
+  return { area, mesas: desplazar(grilla.posiciones, area) };
+}
+
+/** Cocina rayada en la esquina de arriba a la derecha; barra del lado con más lugar de la entrada. */
+function bloquesDelSalon(caja: Caja, puerta: { desde: number; hasta: number }): Bloque[] {
+  const { x, y, ancho, escala } = caja;
+  const banda = bandaDelSalon(escala);
+  const anchoCocina = limitar(ancho * 0.22, 56, 130);
   const cocina: Bloque = {
     tipo: 'cocina',
     nombre: 'Cocina',
     x: x + ancho - anchoCocina,
     y,
     ancho: anchoCocina,
-    alto: banda - 14,
+    alto: banda - 2,
   };
+  const izquierda = { desde: x + 10, hasta: puerta.desde - 10 };
+  const derecha = { desde: puerta.hasta + 10, hasta: cocina.x - 10 };
+  const lado =
+    izquierda.hasta - izquierda.desde >= derecha.hasta - derecha.desde ? izquierda : derecha;
+  const anchoBarra = Math.min(lado.hasta - lado.desde, 180);
+  if (anchoBarra < 30) return [cocina];
+  const alto = Math.round(8 * escala + 5);
   const barra: Bloque = {
     tipo: 'barra',
     nombre: 'Barra',
-    x: inicioBarra,
-    y: y + 10,
-    ancho: Math.max(0, cocina.x - 14 - inicioBarra),
-    alto: Math.round(10 * escala + 6),
+    x: lado.desde,
+    y: y + 8,
+    ancho: anchoBarra,
+    alto,
   };
   return [cocina, barra];
 }
@@ -234,166 +340,193 @@ function paredesDeLaCocina(cocina: Rect): TramosDePared {
   );
 }
 
-interface Muesca {
-  ancho: number;
-  alto: number;
-}
-
-/**
- * Contorno en L del salón: la esquina de arriba a la izquierda es un retiro exterior con la puerta
- * de entrada; ventanas en los costados y abajo si cierra el plano.
- */
-function contornoDelSalon(marco: Marco, muesca: Muesca, cocina: Rect, abajo: number) {
-  const { x, y, ancho, escala } = marco;
-  const derecha = x + ancho;
-  const alto = abajo - y;
-  const libre = alto - cocina.alto;
-  const entrada: Abertura = {
-    centro: muesca.alto / 2,
-    ancho: Math.min(muesca.alto - 10, anchoDePuerta(escala)),
-    tipo: 'puerta',
-  };
+/** Paredes exteriores de un ambiente cerrado: solo los bordes que dan afuera, con ventanas. */
+function paredesExteriores(caja: Caja, arriba: Abertura[]): TramosDePared {
+  const { x, y, ancho, alto, bordes } = caja;
+  const d = x + ancho;
+  const b = y + alto;
   return juntar(
-    pared({ x: x + muesca.ancho, y }, { x: derecha, y }, ABAJO),
-    pared(
-      { x: derecha, y },
-      { x: derecha, y: abajo },
-      IZQUIERDA,
-      ventana(cocina.alto + libre / 2, libre, 56),
-    ),
-    marco.cierra
-      ? pared({ x: derecha, y: abajo }, { x, y: abajo }, ARRIBA, ventanaCentrada(ancho, 64))
-      : { paredes: [], puertas: [], ventanas: [] },
-    pared(
-      { x, y: abajo },
-      { x, y: y + muesca.alto },
-      DERECHA,
-      ventanaCentrada(alto - muesca.alto, 56),
-    ),
-    pared({ x, y: y + muesca.alto }, { x: x + muesca.ancho, y: y + muesca.alto }, ABAJO),
-    pared({ x: x + muesca.ancho, y: y + muesca.alto }, { x: x + muesca.ancho, y }, DERECHA, [
-      entrada,
-    ]),
+    bordes.arriba ? pared({ x, y }, { x: d, y }, ABAJO, arriba) : SIN_TRAMOS,
+    bordes.derecha
+      ? pared({ x: d, y }, { x: d, y: b }, IZQUIERDA, ventanaCentrada(alto, 40))
+      : SIN_TRAMOS,
+    bordes.abajo
+      ? pared({ x: d, y: b }, { x, y: b }, ARRIBA, ventanaCentrada(ancho, 56))
+      : SIN_TRAMOS,
+    bordes.izquierda
+      ? pared({ x, y: b }, { x, y }, DERECHA, ventanaCentrada(alto, 40))
+      : SIN_TRAMOS,
   );
 }
 
-const SIN_TRAMOS: TramosDePared = { paredes: [], puertas: [], ventanas: [] };
-
-function generarSalon(sector: SectorConTipo, marco: Marco): Ambiente {
-  const { x, y, ancho, escala } = marco;
-  const banda = Math.round(70 * escala + 20);
-  const muesca = { ancho: limitar(ancho * 0.18, 48, 110), alto: Math.round(banda * 0.65) };
-  const area = { x: x + RELLENO, y: y + banda + 6, ancho: ancho - 2 * RELLENO };
-  const grilla = distribuirEnArea(sector.mesas, area.ancho, escala);
-  const abajo = area.y + grilla.alto + RELLENO;
-  const bloques = bloquesDelSalon(marco, banda, x + muesca.ancho + anchoDePuerta(escala) + 16);
-  const cocina = bloques[0] as Bloque;
-  const piso = `M ${x + muesca.ancho} ${y} H ${x + ancho} V ${abajo} H ${x} V ${y + muesca.alto} H ${x + muesca.ancho} Z`;
-  return {
-    sector,
-    tipo: 'salon',
-    ...contornoDelSalon(marco, muesca, cocina, abajo),
-    paredesInteriores: paredesDeLaCocina(cocina).paredes,
-    baranda: null,
-    bloques,
-    entrada: { x: x + muesca.ancho / 2, y: y + muesca.alto / 2 },
-    etiqueta: { x: x + 12, y: y + muesca.alto + 6 },
-    piso,
-    limites: { x, y, ancho, alto: abajo - y },
-    area: { ...area, alto: grilla.alto },
-    mesas: desplazar(grilla.posiciones, area),
-  };
-}
-
-/** Sala rectangular: puerta en la pared que comparte con el ambiente de arriba, ventanas a los lados. */
-function generarSala(sector: SectorConTipo, marco: Marco): Ambiente {
-  const { x, y, ancho, escala } = marco;
-  const area = { x: x + RELLENO, y: y + ALTO_ETIQUETA + 4, ancho: ancho - 2 * RELLENO };
-  const grilla = distribuirEnArea(sector.mesas, area.ancho, escala);
-  const abajo = area.y + grilla.alto + RELLENO;
-  const alto = abajo - y;
-  const arriba = paredDeArriba(marco, { ancho: anchoDePuerta(escala), tipo: 'puerta' }, 0.72);
-  const contorno = juntar(
-    arriba.exterior,
-    pared({ x: x + ancho, y }, { x: x + ancho, y: abajo }, IZQUIERDA, ventanaCentrada(alto, 48)),
-    marco.cierra ? pared({ x: x + ancho, y: abajo }, { x, y: abajo }, ARRIBA) : SIN_TRAMOS,
-    pared({ x, y: abajo }, { x, y }, DERECHA, ventanaCentrada(alto, 48)),
-  );
+/** Salón: entrada con puerta en el medio de la pared de arriba, barra y cocina en la banda. */
+function generarSalon(sector: SectorConTipo, caja: Caja): Ambiente {
+  const { x, y, ancho, alto, escala } = caja;
+  const puerta = anchoDePuerta(escala);
+  const centro = x + ancho / 2;
+  const entrada: Abertura = { centro: ancho / 2, ancho: puerta, tipo: 'puerta' };
+  const bloques = bloquesDelSalon(caja, { desde: centro - puerta / 2, hasta: centro + puerta / 2 });
+  const banda = bandaDelSalon(escala);
   const limites = { x, y, ancho, alto };
   return {
     sector,
+    tipo: 'salon',
+    ...paredesExteriores(caja, caja.bordes.arriba ? [entrada] : []),
+    paredesInteriores: paredesDeLaCocina(bloques[0] as Bloque).paredes,
+    baranda: null,
+    bloques,
+    entrada: caja.bordes.arriba ? { x: centro, y: y - MARGEN_ARRIBA / 2 } : null,
+    etiqueta: { x: x + 10, y: y + banda + 2 },
+    piso: rectangulo(limites),
+    limites,
+    ...grillaDelAmbiente(sector, caja, cabecera(sector, escala)),
+  };
+}
+
+/**
+ * Pared compartida con el salón (al costado) y con el ambiente de arriba de la misma columna; la
+ * dibuja este ambiente para no duplicarla. Una sala tiene puerta; la terraza, un paso.
+ */
+function paredesCompartidas(caja: Caja, lado: Lado | null, abertura: Abertura['tipo']) {
+  const { x, y, ancho, alto, bordes, escala } = caja;
+  const vano = {
+    ancho: abertura === 'paso' ? Math.min(64, alto * 0.4) : anchoDePuerta(escala),
+    tipo: abertura,
+  };
+  const costado =
+    lado === 'izquierda'
+      ? pared({ x: x + ancho, y }, { x: x + ancho, y: y + alto }, IZQUIERDA, [
+          { ...vano, centro: alto / 2 },
+        ])
+      : lado === 'derecha'
+        ? pared({ x, y }, { x, y: y + alto }, DERECHA, [{ ...vano, centro: alto / 2 }])
+        : SIN_TRAMOS;
+  const arriba = bordes.arriba ? SIN_TRAMOS : pared({ x, y }, { x: x + ancho, y }, ABAJO);
+  return juntar(costado, arriba);
+}
+
+function generarSala(sector: SectorConTipo, caja: Caja, lado: Lado | null): Ambiente {
+  const compartidas = paredesCompartidas(caja, lado, 'puerta');
+  const limites = { x: caja.x, y: caja.y, ancho: caja.ancho, alto: caja.alto };
+  return {
+    sector,
     tipo: 'sala',
-    ...contorno,
-    paredesInteriores: arriba.interiores,
+    ...juntar(paredesExteriores(caja, []), { ...compartidas, paredes: [] }),
+    paredesInteriores: compartidas.paredes,
     baranda: null,
     bloques: [],
     entrada: null,
-    etiqueta: { x: x + 12, y: y + 8 },
+    etiqueta: { x: caja.x + 8, y: caja.y + 6 },
     piso: rectangulo(limites),
     limites,
-    area: { ...area, alto: grilla.alto },
-    mesas: desplazar(grilla.posiciones, area),
+    ...grillaDelAmbiente(sector, caja, cabecera(sector, caja.escala)),
   };
 }
 
-/** Terraza al aire libre: paso desde el ambiente de arriba y baranda con el borde de abajo curvo. */
-function generarTerraza(sector: SectorConTipo, marco: Marco): Ambiente {
-  const { x, y, ancho, escala } = marco;
-  const area = { x: x + RELLENO, y: y + ALTO_ETIQUETA + 4, ancho: ancho - 2 * RELLENO };
-  const grilla = distribuirEnArea(sector.mesas, area.ancho, escala);
-  const abajo = area.y + grilla.alto + 4;
-  const curva = limitar(ancho * 0.1, 18, 48);
-  const paso = { ancho: Math.min(96, ancho * 0.3), tipo: 'paso' as const };
-  const arriba = paredDeArriba(marco, paso, 0.5);
-  const baranda = `M ${x} ${y} V ${abajo} A ${ancho / 2} ${curva} 0 0 0 ${x + ancho} ${abajo} V ${y}`;
+/** Baranda punteada en los bordes que dan afuera; si da abajo, ese borde es curvo. */
+function barandaDeTerraza({ x, y, ancho, alto, bordes }: Caja, curva: number): string {
+  const d = x + ancho;
+  const b = y + alto;
+  const partes = [
+    bordes.arriba ? `M ${x} ${y} H ${d}` : '',
+    bordes.derecha ? `M ${d} ${y} V ${b}` : '',
+    bordes.abajo ? `M ${d} ${b} A ${ancho / 2} ${curva} 0 0 1 ${x} ${b}` : '',
+    bordes.izquierda ? `M ${x} ${b} V ${y}` : '',
+  ];
+  return partes.filter(Boolean).join(' ');
+}
+
+function generarTerraza(sector: SectorConTipo, caja: Caja, lado: Lado | null): Ambiente {
+  const compartidas = paredesCompartidas(caja, lado, 'paso');
+  const curva = caja.bordes.abajo ? limitar(caja.ancho * 0.06, 6, 12) : 0;
+  const baranda = barandaDeTerraza(caja, curva);
+  const limites = { x: caja.x, y: caja.y, ancho: caja.ancho, alto: caja.alto + curva };
   return {
     sector,
     tipo: 'terraza',
-    ...arriba.exterior,
-    paredesInteriores: arriba.interiores,
-    baranda,
+    paredes: [],
+    puertas: [],
+    ventanas: [],
+    paredesInteriores: compartidas.paredes,
+    baranda: baranda === '' ? null : baranda,
     bloques: [],
     entrada: null,
-    etiqueta: { x: x + 12, y: y + 8 },
-    piso: `${baranda} Z`,
-    limites: { x, y, ancho, alto: abajo + curva - y },
-    area: { ...area, alto: grilla.alto },
-    mesas: desplazar(grilla.posiciones, area),
+    etiqueta: { x: caja.x + 8, y: caja.y + 6 },
+    piso: rectangulo({ x: caja.x, y: caja.y, ancho: caja.ancho, alto: caja.alto }),
+    limites,
+    ...grillaDelAmbiente(sector, caja, cabecera(sector, caja.escala)),
   };
 }
 
-const GENERADORES = { salon: generarSalon, sala: generarSala, terraza: generarTerraza };
-
-/** Las salas son más angostas y alternan de lado; la terraza sigue al ambiente de arriba. */
-function horizontal(sector: SectorConTipo, total: Rect, anterior: Rect | null, sala: number) {
-  if (sector.tipo === 'sala') {
-    const ancho = Math.round(total.ancho * 0.84);
-    return { x: sala % 2 === 0 ? total.x : total.x + total.ancho - ancho, ancho };
-  }
-  if (sector.tipo === 'terraza' && anterior !== null)
-    return { x: anterior.x, ancho: anterior.ancho };
-  return { x: total.x, ancho: total.ancho };
+function generarAmbiente(sector: SectorConTipo, caja: Caja, lado: Lado | null): Ambiente {
+  if (sector.tipo === 'salon') return generarSalon(sector, caja);
+  if (sector.tipo === 'sala') return generarSala(sector, caja, lado);
+  return generarTerraza(sector, caja, lado);
 }
 
-/** Apila los ambientes en el orden dado (ver `asignarTipos`), cada uno pegado al anterior. */
+/** Apila los sectores de una columna; el último se estira hasta el alto del plano. */
+function apilar(sectores: SectorConTipo[], marco: Rect, lado: Lado, escala: number): Ambiente[] {
+  let y = marco.y;
+  return sectores.map((sector, indice) => {
+    const ultimo = indice === sectores.length - 1;
+    const alto = ultimo ? marco.y + marco.alto - y : altoNatural(sector, marco.ancho, escala);
+    const bordes = {
+      arriba: indice === 0,
+      abajo: ultimo,
+      izquierda: lado === 'izquierda',
+      derecha: lado === 'derecha',
+    };
+    const caja = { x: marco.x, y, ancho: marco.ancho, alto, bordes, escala };
+    y += alto;
+    return generarAmbiente(sector, caja, lado);
+  });
+}
+
+/** Ancho que necesita el plano: el disponible o más, si los sectores no entran (scroll horizontal). */
+function anchoDelPlano(columnas: Columnas, ancho: number): number {
+  return Math.max(ancho, columnas.izquierda + columnas.centro + columnas.derecha + 2 * MARGEN);
+}
+
+/**
+ * Plano apaisado: el primer sector (el salón, ver `asignarTipos`) al centro y los demás en una
+ * columna a cada lado. Con un solo sector, ese ambiente ocupa todo el ancho.
+ */
 export function generarPlano(
   sectores: SectorConTipo[],
   ancho: number,
   escala: number,
 ): PlanoGenerado {
-  const total = { x: MARGEN, y: MARGEN, ancho: ancho - 2 * MARGEN, alto: 0 };
-  const ambientes: Ambiente[] = [];
-  let anterior: Rect | null = null;
-  let salas = 0;
-  sectores.forEach((sector, indice) => {
-    const y = anterior === null ? MARGEN : anterior.y + anterior.alto;
-    const cierra = indice === sectores.length - 1;
-    const marco = { ...horizontal(sector, total, anterior, salas), y, escala, anterior, cierra };
-    if (sector.tipo === 'sala') salas += 1;
-    const ambiente = GENERADORES[sector.tipo](sector, marco);
-    ambientes.push(ambiente);
-    anterior = ambiente.limites;
-  });
-  const fondo = Math.max(MARGEN, ...ambientes.map((a) => a.limites.y + a.limites.alto));
-  return { ancho, alto: Math.ceil(fondo + MARGEN), ambientes };
+  const [principal, ...resto] = sectores;
+  if (principal === undefined) return { ancho, alto: 2 * MARGEN, ambientes: [] };
+  const reparto = repartirSectores(resto);
+  const columnas = elegirColumnas(principal, reparto, ancho - 2 * MARGEN, escala);
+  const total = anchoDelPlano(columnas, ancho);
+  const centro = total - 2 * MARGEN - columnas.izquierda - columnas.derecha;
+  const y = MARGEN_ARRIBA;
+  const alto = columnas.alto;
+  const xCentro = MARGEN + columnas.izquierda;
+  const bordes = {
+    arriba: true,
+    abajo: true,
+    izquierda: columnas.izquierda === 0,
+    derecha: columnas.derecha === 0,
+  };
+  const caja = { x: xCentro, y, ancho: centro, alto, bordes, escala };
+  const ambientes = [
+    generarAmbiente(principal, caja, null),
+    ...apilar(
+      reparto.izquierda,
+      { x: MARGEN, y, ancho: columnas.izquierda, alto },
+      'izquierda',
+      escala,
+    ),
+    ...apilar(
+      reparto.derecha,
+      { x: xCentro + centro, y, ancho: columnas.derecha, alto },
+      'derecha',
+      escala,
+    ),
+  ];
+  const fondo = Math.max(...ambientes.map((a) => a.limites.y + a.limites.alto));
+  return { ancho: total, alto: Math.ceil(fondo + MARGEN), ambientes };
 }

@@ -2,6 +2,7 @@ import { clienteHttp } from '../../shared/api/client';
 import type { Pagina, RespuestaApi } from '../../shared/types';
 import type {
   CobroCrear,
+  ComandaPorFacturar,
   Comprobante,
   Factura,
   FacturaCrear,
@@ -48,6 +49,16 @@ const RUTA_FACTURAS = '/facturas';
 /** HU-M6-01 CA1: detalle, fecha y total de una comanda cerrada, sin guardar nada. */
 export function previsualizarFactura(comandaId: number): Promise<RespuestaApi<FacturaPrevia>> {
   return clienteHttp.get<FacturaPrevia>(`${RUTA_FACTURAS}/previsualizar?comanda_id=${comandaId}`);
+}
+
+/** Comandas que se pueden facturar: CERRADA sin factura primero, después las ABIERTA. */
+export function listarComandasPorFacturar(): Promise<RespuestaApi<ComandaPorFacturar[]>> {
+  return clienteHttp.get<ComandaPorFacturar[]>(`${RUTA_FACTURAS}/comandas-por-facturar`);
+}
+
+/** Cierra una comanda ABIERTA (M4): el backend entrega todo y libera la mesa en una transacción. */
+export function cerrarComanda(id: number): Promise<RespuestaApi<{ id: number }>> {
+  return clienteHttp.post<{ id: number }, Record<string, never>>(`/comandas/${id}/cerrar`, {});
 }
 
 /** HU-M6-01 CA2: genera la factura junto con su primer cobro. */

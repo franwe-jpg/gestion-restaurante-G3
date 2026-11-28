@@ -12,7 +12,12 @@ from app.modules.atencion.models import (
     DetalleComanda,
     estado_segun_entrega,
 )
-from app.shared.contratos.comanda import ComandaCrear, DetalleComandaSalida, EstadoComanda
+from app.shared.contratos.comanda import (
+    ComandaCrear,
+    DetalleComandaSalida,
+    EstadoComanda,
+    EstadoEntrega,
+)
 from app.shared.paginacion import ParametrosPaginacion, aplicar, contar
 
 
@@ -64,8 +69,10 @@ def registrar_entrega(db: Session, comanda_id: int, detalle_id: int, cantidad: i
 
     El UPDATE condicional toma el bloqueo de escritura y valida en una sola sentencia que
     el detalle pertenece a la comanda, que ésta está ABIERTA y que `cantidad` no supera lo
-    pedido. Devuelve False sin cambios si no afectó ninguna fila; si afectó una, deriva
-    `estado_entrega` con la regla única `estado_segun_entrega`.
+    pedido. Lo entregado también está listo: en la misma sentencia sube `cantidad_lista` a
+    `cantidad` si quedaba por debajo; bajar la entrega no toca `cantidad_lista`. Devuelve
+    False sin cambios si no afectó ninguna fila; si afectó una, deriva `estado_entrega` con
+    la regla única `estado_segun_entrega`.
     """
     abierta = exists().where(Comanda.id == comanda_id, Comanda.estado == EstadoComanda.ABIERTA)
     resultado = db.execute(
@@ -76,7 +83,13 @@ def registrar_entrega(db: Session, comanda_id: int, detalle_id: int, cantidad: i
             DetalleComanda.cantidad >= cantidad,
             abierta,
         )
-        .values(cantidad_entregada=cantidad)
+        .values(
+            cantidad_entregada=cantidad,
+            cantidad_lista=case(
+                (DetalleComanda.cantidad_lista < cantidad, cantidad),
+                else_=DetalleComanda.cantidad_lista,
+            ),
+        )
     )
     if resultado.rowcount != 1:
         return False
@@ -90,8 +103,9 @@ def marcar_listo(db: Session, comanda_id: int, detalle_id: int, cantidad: int) -
     """Fija `cantidad_lista` de un detalle de una comanda ABIERTA; sin commit.
 
     El UPDATE condicional valida en una sola sentencia que el detalle pertenece a la
-    comanda, que ésta está ABIERTA, que `cantidad` no supera lo pedido y que la línea no
-    se entregó por completo. Devuelve False sin cambios si no afectó ninguna fila.
+    comanda, que ésta está ABIERTA, que `cantidad` no supera lo pedido, que no queda por
+    debajo de lo entregado (lo entregado también está listo) y que la línea no se entregó
+    por completo. Devuelve False sin cambios si no afectó ninguna fila.
     """
     abierta = exists().where(Comanda.id == comanda_id, Comanda.estado == EstadoComanda.ABIERTA)
     resultado = db.execute(
@@ -100,6 +114,7 @@ def marcar_listo(db: Session, comanda_id: int, detalle_id: int, cantidad: int) -
             DetalleComanda.id == detalle_id,
             DetalleComanda.comanda_id == comanda_id,
             DetalleComanda.cantidad >= cantidad,
+            DetalleComanda.cantidad_entregada <= cantidad,
             DetalleComanda.cantidad_entregada < DetalleComanda.cantidad,
             abierta,
         )
@@ -107,6 +122,51 @@ def marcar_listo(db: Session, comanda_id: int, detalle_id: int, cantidad: int) -
     )
     db.flush()
     return resultado.rowcount == 1
+
+
+def completar_entregas(db: Session, comanda_id: int) -> None:
+    """Deja todas las líneas de la comanda listas y entregadas por completo; sin commit.
+
+    Una sola sentencia: `cantidad_lista = cantidad_entregada = cantidad` y `estado_entrega`
+    ENTREGADO, lo mismo que da `estado_segun_entrega` cuando se entregó todo lo pedido.
+    """
+    db.execute(
+        update(DetalleComanda)
+        .where(DetalleComanda.comanda_id == comanda_id)
+        .values(
+            cantidad_lista=DetalleComanda.cantidad,
+            cantidad_entregada=DetalleComanda.cantidad,
+            estado_entrega=EstadoEntrega.ENTREGADO,
+        )
+    )
+    db.flush()
+
+
+def listar_por_estados(
+    db: Session, estados: tuple[EstadoComanda, ...]
+) -> list[tuple[int, str, int]]:
+    """`(id, estado, mesa_id)` de las comandas en esos estados; solo lectura, sin cargar líneas."""
+    consulta = (
+        select(Comanda.id, Comanda.estado, Comanda.mesa_id)
+        .where(Comanda.estado.in_(estados))
+        .order_by(Comanda.id)
+    )
+    return [tuple(fila) for fila in db.execute(consulta)]
+
+
+def sumar_totales(db: Session, comanda_ids: list[int]) -> dict[int, Decimal]:
+    """Total de cada comanda (`cantidad * precio_unitario - descuento`); solo lectura."""
+    if not comanda_ids:
+        return {}
+    total = func.sum(
+        DetalleComanda.cantidad * DetalleComanda.precio_unitario - DetalleComanda.descuento
+    )
+    consulta = (
+        select(DetalleComanda.comanda_id, total)
+        .where(DetalleComanda.comanda_id.in_(comanda_ids))
+        .group_by(DetalleComanda.comanda_id)
+    )
+    return {comanda_id: Decimal(valor) for comanda_id, valor in db.execute(consulta)}
 
 
 def obtener_abierta_por_mesa(db: Session, mesa_id: int) -> Comanda | None:

@@ -69,8 +69,8 @@ class Mesa(Base):
     __table_args__ = (
         sa.CheckConstraint("numero > 0", name="ck_mesas_numero_positivo"),
         sa.CheckConstraint("capacidad > 0", name="ck_mesas_capacidad_positiva"),
-        # B1: el numero es unico dentro de su sector.
-        sa.UniqueConstraint("sector_id", "numero", name="ux_mesas_sector_numero"),
+        # El numero identifica a la mesa en todo el restaurante (reemplaza a B1, unico por sector).
+        sa.UniqueConstraint("numero", name="ux_mesas_numero"),
     )
 
     id: Mapped[int] = mapped_column(primary_key=True)

@@ -176,7 +176,7 @@ describe('Atención: el chef marca listo desde el detalle', () => {
 
     const dialogo = await screen.findByRole('dialog', { name: 'Detalle de la comanda #3' });
     expect(await within(dialogo).findByText('Milanesa')).toBeInTheDocument();
-    expect(within(dialogo).getByText('1 de 2')).toBeInTheDocument();
+    expect(within(dialogo).getByText('Entregados: 1 de 2')).toBeInTheDocument();
     expect(
       within(dialogo).getByRole('button', { name: 'Marcar todo listo de Milanesa' }),
     ).toBeEnabled();
@@ -199,7 +199,7 @@ describe('Atención: el chef marca listo desde el detalle', () => {
     );
 
     expect(api.marcarListo).toHaveBeenCalledWith(3, 1, 2);
-    expect(await within(dialogo).findByText('Listas para servir: 1')).toBeInTheDocument();
+    expect(await within(dialogo).findByText('Listos: 2 de 2')).toBeInTheDocument();
     expect(within(dialogo).getByText('Listo para servir')).toBeInTheDocument();
   });
 

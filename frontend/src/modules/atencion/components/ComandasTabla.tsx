@@ -242,19 +242,22 @@ function BotonCambiarMozo({
   );
 }
 
+/** Detalle de solo lectura: quien no opera, o cualquier comanda que ya no está ABIERTA. */
+function BotonVerDetalle({ id, onEntregas }: { id: number; onEntregas: (id: number) => void }) {
+  return (
+    <Button
+      variant="brand-outline"
+      size="sm"
+      aria-label={`Ver detalle de la comanda #${id}`}
+      onClick={() => onEntregas(id)}
+    >
+      Ver detalle
+    </Button>
+  );
+}
+
 function AccionesComanda({ puedeOperar, ...props }: AccionesProps) {
-  if (!puedeOperar) {
-    return (
-      <Button
-        variant="brand-outline"
-        size="sm"
-        aria-label={`Ver detalle de la comanda #${props.comanda.id}`}
-        onClick={() => props.onEntregas(props.comanda.id)}
-      >
-        Ver detalle
-      </Button>
-    );
-  }
+  if (!puedeOperar) return <BotonVerDetalle id={props.comanda.id} onEntregas={props.onEntregas} />;
   return <AccionesDeOperacion {...props} />;
 }
 
@@ -309,7 +312,11 @@ function AccionesDeOperacion(props: AccionesDeOperacionProps) {
   const cerrada = comanda.estado === 'CERRADA';
   return (
     <div className="flex items-center justify-end gap-1 whitespace-nowrap">
-      <BotonEntregas id={comanda.id} onEntregas={onEntregas} />
+      {abierta ? (
+        <BotonEntregas id={comanda.id} onEntregas={onEntregas} />
+      ) : (
+        <BotonVerDetalle id={comanda.id} onEntregas={onEntregas} />
+      )}
       {abierta && (
         <BotonIcono
           etiqueta={`Anular comanda #${comanda.id}`}

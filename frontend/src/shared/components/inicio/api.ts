@@ -67,20 +67,36 @@ function fallo<T>(respuesta: RespuestaApi<unknown>): RespuestaApi<T> {
 }
 
 /**
+ * Cierra la comanda (M4): el backend deja todas las líneas listas y entregadas y libera la mesa en
+ * una sola transacción. Lo usa «Cerrar y facturar» del mapa.
+ */
+export function cerrarComanda(id: number): Promise<RespuestaApi<{ id: number }>> {
+  return clienteHttp.post<{ id: number }, Record<string, never>>(`/comandas/${id}/cerrar`, {});
+}
+
+/** Id de la comanda ABIERTA de la mesa (M4); `datos: null` si la mesa no tiene una. */
+export async function obtenerIdComandaAbierta(
+  mesaId: number,
+): Promise<RespuestaApi<number | null>> {
+  const abiertas = await clienteHttp.get<Pagina<{ id: number }>>(
+    `/comandas?mesa_id=${mesaId}&estado=ABIERTA&limit=1`,
+  );
+  if (!abiertas.exito || abiertas.datos === null) return fallo(abiertas);
+  return { datos: abiertas.datos.items[0]?.id ?? null, exito: true };
+}
+
+/**
  * Comanda ABIERTA de la mesa (M4) con los nombres de productos (M1, todos los estados) y de menús
  * ejecutivos (M2). `datos: null` si la mesa no tiene una comanda abierta.
  */
 export async function obtenerComandaAbierta(
   mesaId: number,
 ): Promise<RespuestaApi<ComandaDeMesa | null>> {
-  const abiertas = await clienteHttp.get<Pagina<{ id: number }>>(
-    `/comandas?mesa_id=${mesaId}&estado=ABIERTA&limit=1`,
-  );
-  if (!abiertas.exito || abiertas.datos === null) return fallo(abiertas);
-  const primera = abiertas.datos.items[0];
-  if (primera === undefined) return { datos: null, exito: true };
+  const abierta = await obtenerIdComandaAbierta(mesaId);
+  if (!abierta.exito) return fallo(abierta);
+  if (abierta.datos === null) return { datos: null, exito: true };
   const [comanda, productos, menus] = await Promise.all([
-    clienteHttp.get<ComandaApi>(`/comandas/${primera.id}`),
+    clienteHttp.get<ComandaApi>(`/comandas/${abierta.datos}`),
     obtenerTodas<ItemConNombre>('/productos?estado=TODOS'),
     obtenerTodas<ItemConNombre>('/menus-ejecutivos'),
   ]);

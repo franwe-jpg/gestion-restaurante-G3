@@ -251,6 +251,64 @@ class SeccionCarta(BaseModel):
     productos: list[ProductoCarta]
 
 
+class PromocionCartaPublica(BaseModel):
+    """Promoción de M2 vigente para el producto; `tipo` es PORCENTAJE, PRECIO_FIJO o NXM."""
+
+    nombre: str
+    descripcion: str | None
+    tipo: str
+
+
+class ProductoCartaPublica(BaseModel):
+    """Producto de la carta pública (EXT-01): sin estado ni otros datos internos.
+
+    `precio_promocional` es lo que cobraría hoy la comanda por una unidad, o `None`.
+    """
+
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    nombre: str
+    categoria: Categoria
+    precio: Decimal
+    descripcion: str | None
+    etiquetas: list[str]
+    imagen_url: str | None
+    precio_promocional: Decimal | None = None
+    promociones: list[PromocionCartaPublica] = Field(default_factory=list)
+
+    @field_serializer("precio")
+    def _precio_con_dos_decimales(self, precio: Decimal) -> str:
+        return f"{precio:.2f}"
+
+    @field_serializer("precio_promocional")
+    def _promocional_con_dos_decimales(self, precio: Decimal | None) -> str | None:
+        return None if precio is None else f"{precio:.2f}"
+
+
+class MenuEjecutivoCartaPublica(BaseModel):
+    """Menú ejecutivo de M2 en la carta pública: precio fijo y nombres de lo que incluye."""
+
+    id: int
+    nombre: str
+    descripcion: str | None
+    precio_fijo: Decimal
+    productos: list[str]
+
+    @field_serializer("precio_fijo")
+    def _precio_con_dos_decimales(self, precio_fijo: Decimal) -> str:
+        return f"{precio_fijo:.2f}"
+
+
+class SeccionCartaPublica(BaseModel):
+    """Sección de la carta pública (EXT-01): solo secciones y productos habilitados."""
+
+    id: int
+    nombre: str
+    productos: list[ProductoCartaPublica]
+    menus_ejecutivos: list[MenuEjecutivoCartaPublica] = Field(default_factory=list)
+
+
 class DiaSemana(StrEnum):
     LUNES = "LUNES"
     MARTES = "MARTES"

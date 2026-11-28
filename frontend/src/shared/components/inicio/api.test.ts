@@ -8,6 +8,7 @@ import {
   obtenerCajaDelDia,
   obtenerCliente,
   obtenerComandaAbierta,
+  obtenerIdComandaAbierta,
   obtenerMapaDelLocal,
 } from './api';
 import type {
@@ -156,6 +157,23 @@ function respuestasDeComanda(ruta: string): Promise<RespuestaApi<unknown>> {
     return Promise.resolve(pagina<ItemConNombre>([{ id: 10, nombre: 'Flan' }], 1));
   return Promise.resolve(pagina<ItemConNombre>([], 0));
 }
+
+describe('obtenerIdComandaAbierta', () => {
+  it('devuelve el id de la comanda ABIERTA de la mesa', async () => {
+    const get = vi.spyOn(clienteHttp, 'get').mockResolvedValue(pagina([{ id: 9 }], 1));
+
+    expect(await obtenerIdComandaAbierta(4)).toEqual({ exito: true, datos: 9 });
+    expect(get).toHaveBeenCalledWith('/comandas?mesa_id=4&estado=ABIERTA&limit=1');
+  });
+
+  it('sin comanda abierta devuelve null y propaga el error', async () => {
+    vi.spyOn(clienteHttp, 'get').mockResolvedValueOnce(pagina([], 0));
+    expect(await obtenerIdComandaAbierta(4)).toEqual({ exito: true, datos: null });
+
+    vi.spyOn(clienteHttp, 'get').mockResolvedValueOnce({ exito: false, datos: null, error: 'X' });
+    expect(await obtenerIdComandaAbierta(4)).toEqual({ exito: false, datos: null, error: 'X' });
+  });
+});
 
 describe('obtenerComandaAbierta', () => {
   it('busca la comanda ABIERTA de la mesa, su detalle y los nombres (productos de todos los estados)', async () => {

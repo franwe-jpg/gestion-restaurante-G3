@@ -16,8 +16,8 @@ const MESA: Mesa = {
   estado: 'LIBRE',
 };
 
-function pagina(items: Mesa[], total: number) {
-  return { datos: { items, total, limit: 50, offset: 0 }, exito: true };
+function pagina(items: Mesa[], total: number, offset = 0) {
+  return { datos: { items, total, limit: 100, offset }, exito: true };
 }
 
 afterEach(() => {
@@ -25,25 +25,44 @@ afterEach(() => {
 });
 
 describe('useMesasDelSalon', () => {
-  it('consulta la primera página con limit 50 y offset 0 (CA 1 de #41)', async () => {
+  it('consulta la primera página con limit 100 y offset 0 (CA 1 de #41)', async () => {
     vi.mocked(listarMesas).mockResolvedValue(pagina([MESA], 1));
 
     const { result } = renderHook(() => useMesasDelSalon());
 
     await waitFor(() => expect(result.current.cargando).toBe(false));
-    expect(listarMesas).toHaveBeenCalledWith(50, 0);
+    expect(listarMesas).toHaveBeenCalledWith(100, 0);
+    expect(listarMesas).toHaveBeenCalledTimes(1);
     expect(result.current.mesas).toEqual([MESA]);
     expect(result.current.error).toBeNull();
   });
 
-  it('sincroniza el total con la paginación', async () => {
-    vi.mocked(listarMesas).mockResolvedValue(pagina([MESA], 120));
+  it('recorre todas las páginas hasta juntar el total', async () => {
+    const otra = { ...MESA, id: 2, numero: 4 };
+    vi.mocked(listarMesas)
+      .mockResolvedValueOnce(pagina([MESA], 2))
+      .mockResolvedValueOnce(pagina([otra], 2, 1));
 
     const { result } = renderHook(() => useMesasDelSalon());
 
-    await waitFor(() => expect(result.current.paginacion.totalPaginas).toBe(3));
+    await waitFor(() => expect(result.current.mesas).toEqual([MESA, otra]));
+    expect(listarMesas).toHaveBeenLastCalledWith(100, 1);
   });
 
+  it('una página vacía corta el recorrido aunque el total diga más', async () => {
+    vi.mocked(listarMesas)
+      .mockResolvedValueOnce(pagina([MESA], 5))
+      .mockResolvedValueOnce(pagina([], 5, 1));
+
+    const { result } = renderHook(() => useMesasDelSalon());
+
+    await waitFor(() => expect(result.current.cargando).toBe(false));
+    expect(result.current.mesas).toEqual([MESA]);
+    expect(listarMesas).toHaveBeenCalledTimes(2);
+  });
+});
+
+describe('useMesasDelSalon: recarga y errores', () => {
   it('recargar vuelve a consultar', async () => {
     vi.mocked(listarMesas).mockResolvedValue(pagina([MESA], 1));
     const { result } = renderHook(() => useMesasDelSalon());
@@ -64,16 +83,6 @@ describe('useMesasDelSalon', () => {
     rerender({ refresco: 1 });
 
     await waitFor(() => expect(listarMesas).toHaveBeenCalledTimes(2));
-  });
-
-  it('al cambiar de página consulta el offset correspondiente', async () => {
-    vi.mocked(listarMesas).mockResolvedValue(pagina([MESA], 120));
-    const { result } = renderHook(() => useMesasDelSalon());
-    await waitFor(() => expect(result.current.paginacion.totalPaginas).toBe(3));
-
-    act(() => result.current.paginacion.irAPagina(2));
-
-    await waitFor(() => expect(listarMesas).toHaveBeenCalledWith(50, 50));
   });
 
   it('expone el error de la consulta', async () => {

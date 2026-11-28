@@ -7,6 +7,7 @@ import { ToastProvider } from '../../../shared/components/ui/toast';
 import {
   eliminarMedioPago,
   listarFacturas,
+  listarComandasPorFacturar,
   listarMediosPago,
   obtenerFactura,
   previsualizarFactura,
@@ -62,6 +63,7 @@ function mostrar(ruta = '/pagos') {
 
 beforeEach(() => {
   vi.mocked(listarMediosPago).mockResolvedValue(pagina([EFECTIVO]));
+  vi.mocked(listarComandasPorFacturar).mockResolvedValue({ datos: [], exito: true });
 });
 
 // Desmonta antes de resetear: un efecto pendiente (por ejemplo, el diálogo abierto con
@@ -78,7 +80,7 @@ describe('PagosPage', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'Facturar comanda' }));
 
-    expect(screen.getByText('N° de comanda')).toBeInTheDocument();
+    expect(await screen.findByText('No hay comandas para facturar.')).toBeInTheDocument();
   });
 
   it('muestra el encabezado de la maqueta y los medios habilitados (CA 1 de #77)', async () => {
@@ -181,10 +183,19 @@ describe('PagosPage · enlace desde Atención (S4-03)', () => {
     expect(previsualizarFactura).not.toHaveBeenCalled();
   });
 
-  it('el botón de Pagos sin parámetro mantiene el campo «N° de comanda» (E14)', async () => {
+  it('el botón de Pagos sin parámetro abre la lista de comandas sin elegir (E14)', async () => {
     mostrar();
     await screen.findByText('Efectivo', { selector: 'span.font-medium' });
     fireEvent.click(screen.getByRole('button', { name: 'Facturar comanda' }));
-    expect(screen.getByLabelText(/N° de comanda/)).toHaveValue('');
+    expect(await screen.findByText('No hay comandas para facturar.')).toBeInTheDocument();
+    expect(previsualizarFactura).not.toHaveBeenCalled();
+  });
+
+  it('?facturar=1 (acceso de Inicio) abre «Facturar» sin comanda y limpia el parámetro', async () => {
+    mostrar('/pagos?facturar=1');
+    expect(await screen.findByRole('dialog', { name: 'Facturar comanda' })).toBeInTheDocument();
+    expect(await screen.findByText('No hay comandas para facturar.')).toBeInTheDocument();
+    expect(previsualizarFactura).not.toHaveBeenCalled();
+    await waitFor(() => expect(screen.getByTestId('ubicacion')).toHaveTextContent(/^\/pagos$/));
   });
 });

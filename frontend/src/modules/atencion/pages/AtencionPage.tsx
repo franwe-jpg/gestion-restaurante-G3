@@ -1,5 +1,6 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
+import { Plus } from 'lucide-react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import type { Permiso } from '../../../shared/auth/permisos';
 import { useSesion } from '../../../shared/auth/useSesion';
@@ -16,22 +17,17 @@ import { useEntregasModal } from '../components/useEntregasModal';
 import { useReabrirComanda } from '../components/useReabrirComanda';
 import { useAnularComanda } from '../components/useAnularComanda';
 import { useCambioDeMozo } from '../components/useCambioDeMozo';
+import { useCerrarComanda } from '../components/useCerrarComanda';
 
 function accionesAtencion(
   recargar: () => void,
   setAlta: (abierto: boolean) => void,
-  setCierreId: (id: number | null) => void,
   setAviso: (mensaje: string) => void,
 ) {
   return {
     creada() {
       setAlta(false);
       setAviso('Comanda creada');
-      recargar();
-    },
-    cerrada() {
-      setCierreId(null);
-      setAviso('Comanda cerrada');
       recargar();
     },
     modificada() {
@@ -73,6 +69,51 @@ function useEnlacesAtencion() {
   };
 }
 
+/**
+ * `/atencion?verComanda=<id>` (desde el mapa del local) abre esa comanda en su diálogo de gestión:
+ * entregas para quien opera, detalle para quien solo consulta. Se lee una vez y se quita de la URL.
+ */
+function useComandaDesdeUrl(abrir: (id: number) => void) {
+  const [parametros, setParametros] = useSearchParams();
+  const abrirRef = useRef(abrir);
+  useEffect(() => {
+    abrirRef.current = abrir;
+  });
+  const valor = parametros.get('verComanda');
+  useEffect(() => {
+    if (valor === null) return;
+    const id = Number(valor);
+    if (Number.isInteger(id) && id > 0) abrirRef.current(id);
+    setParametros(
+      (anteriores) => {
+        const nuevos = new URLSearchParams(anteriores);
+        nuevos.delete('verComanda');
+        return nuevos;
+      },
+      { replace: true },
+    );
+  }, [valor, setParametros]);
+}
+
+/** Modal de entregas que además se abre desde `?verComanda=<id>`. */
+function useEntregasConEnlace() {
+  const modal = useEntregasModal();
+  useComandaDesdeUrl(modal.irAEntregas);
+  return modal;
+}
+
+/** «Cerrar» de una fila: el aviso nombra la mesa de esa comanda. */
+function useCerrarDelListado(
+  comandas: ReturnType<typeof useComandas>,
+  avisar: (mensaje: string) => void,
+) {
+  return useCerrarComanda(
+    comandas.recargar,
+    avisar,
+    (id) => comandas.pagina?.items.find((comanda) => comanda.id === id)?.mesa_id,
+  );
+}
+
 /** Sin `COMANDAS_OPERAR` no hay `onNueva` y el encabezado no ofrece el alta. */
 function EncabezadoAtencion({ onNueva }: { onNueva?: () => void }) {
   return (
@@ -81,7 +122,8 @@ function EncabezadoAtencion({ onNueva }: { onNueva?: () => void }) {
       descripcion="Toma de pedidos, seguimiento de comandas y estado de servicio en cocina."
       acciones={
         onNueva ? (
-          <Button variant="brand-outline" onClick={onNueva}>
+          <Button size="lg" onClick={onNueva}>
+            <Plus className="h-5 w-5" aria-hidden="true" />
             Nueva comanda
           </Button>
         ) : undefined
@@ -117,7 +159,7 @@ function PanelComandasDeLaPagina({
   opera,
   puede,
   irAEntregas,
-  setCierreId,
+  cerrar,
   setModificarId,
   reabrir,
   anular,
@@ -128,8 +170,8 @@ function PanelComandasDeLaPagina({
   aviso: string;
   opera: boolean;
   puede: (permiso: Permiso) => boolean;
-  irAEntregas: (id: number, volverACierre: boolean) => void;
-  setCierreId: (id: number | null) => void;
+  irAEntregas: (id: number) => void;
+  cerrar: (id: number) => void;
   setModificarId: (id: number | null) => void;
   reabrir: (id: number) => void;
   anular: (id: number) => void;
@@ -142,8 +184,8 @@ function PanelComandasDeLaPagina({
       aviso={aviso}
       puedeOperar={opera}
       puedeFacturar={puede('PAGOS_OPERAR')}
-      onCerrar={setCierreId}
-      onEntregas={(id) => irAEntregas(id, false)}
+      onCerrar={cerrar}
+      onEntregas={irAEntregas}
       onModificar={setModificarId}
       onReabrir={reabrir}
       onAnular={anular}
@@ -156,44 +198,34 @@ function PanelComandasDeLaPagina({
 function DialogosDeAtencion({
   enlaces,
   opera,
-  cierreId,
   modificarId,
-  setCierreId,
   setModificarId,
   entregas,
   cambioMozo,
   puede,
   acciones,
-  irAEntregas,
   salirDeEntregas,
 }: {
   enlaces: ReturnType<typeof useEnlacesAtencion>;
   opera: boolean;
-  cierreId: number | null;
   modificarId: number | null;
-  setCierreId: (id: number | null) => void;
   setModificarId: (id: number | null) => void;
   entregas: ReturnType<typeof useEntregasModal>['entregas'];
   cambioMozo: ReturnType<typeof useCambioDeMozo>;
   puede: (permiso: Permiso) => boolean;
   acciones: ReturnType<typeof accionesAtencion>;
-  irAEntregas: (id: number, volverACierre: boolean) => void;
   salirDeEntregas: () => void;
 }) {
   return (
     <AtencionDialogs
       alta={opera && enlaces.alta}
       mesaInicial={enlaces.mesaInicial}
-      cierreId={cierreId}
       modificarId={modificarId}
       entregas={entregas}
       cambioMozo={cambioMozo}
       {...permisosDeEntregas(puede)}
       onAlta={enlaces.setAlta}
       onCreada={acciones.creada}
-      onSalirCierre={() => setCierreId(null)}
-      onCerrada={acciones.cerrada}
-      onEntregasDesdeCierre={(id) => irAEntregas(id, true)}
       onSalirEntregas={salirDeEntregas}
       onSalirModificar={() => setModificarId(null)}
       onModificada={acciones.modificada}
@@ -206,14 +238,14 @@ export function AtencionPage() {
   const opera = puede('COMANDAS_OPERAR');
   const comandas = useComandas();
   const enlaces = useEnlacesAtencion();
-  const [cierreId, setCierreId] = useState<number | null>(null);
   const [modificarId, setModificarId] = useState<number | null>(null);
   const [aviso, setAviso] = useState('');
-  const { entregas, irAEntregas, salirDeEntregas } = useEntregasModal(setCierreId);
+  const { entregas, irAEntregas, salirDeEntregas } = useEntregasConEnlace();
+  const cerrar = useCerrarDelListado(comandas, setAviso);
   const reabrir = useReabrirComanda(comandas.recargar, setAviso);
   const anular = useAnularComanda(comandas.recargar, setAviso);
   const cambioMozo = useCambioDeMozo(comandas.recargar, setAviso);
-  const acciones = accionesAtencion(comandas.recargar, enlaces.setAlta, setCierreId, setAviso);
+  const acciones = accionesAtencion(comandas.recargar, enlaces.setAlta, setAviso);
   const secciones = seccionesDeAtencion(
     <PanelComandasDeLaPagina
       comandas={comandas}
@@ -221,7 +253,7 @@ export function AtencionPage() {
       opera={opera}
       puede={puede}
       irAEntregas={irAEntregas}
-      setCierreId={setCierreId}
+      cerrar={(id) => void cerrar(id)}
       setModificarId={setModificarId}
       reabrir={(id) => void reabrir(id)}
       anular={(id) => void anular(id)}
@@ -237,15 +269,12 @@ export function AtencionPage() {
       <DialogosDeAtencion
         enlaces={enlaces}
         opera={opera}
-        cierreId={cierreId}
         modificarId={modificarId}
-        setCierreId={setCierreId}
         setModificarId={setModificarId}
         entregas={entregas}
         cambioMozo={cambioMozo}
         puede={puede}
         acciones={acciones}
-        irAEntregas={irAEntregas}
         salirDeEntregas={salirDeEntregas}
       />
     </div>

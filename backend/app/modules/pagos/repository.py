@@ -55,6 +55,11 @@ def existe_factura_de_comanda(db: Session, comanda_id: int) -> bool:
     )
 
 
+def listar_ids_comandas_facturadas(db: Session) -> set[int]:
+    """Ids de las comandas que ya tienen factura, sin importar su estado; solo lectura."""
+    return set(db.scalars(select(Factura.comanda_id)))
+
+
 def obtener_factura(db: Session, factura_id: int) -> Factura | None:
     return db.get(Factura, factura_id)
 

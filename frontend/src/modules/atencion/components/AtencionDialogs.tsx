@@ -1,5 +1,4 @@
 import { CambiarMozoDialog } from './CambiarMozoDialog';
-import { CierreComandaDialog } from './CierreComandaDialog';
 import { ComandaFormDialog } from './ComandaForm';
 import { EntregasComandaDialog } from './EntregasComandaDialog';
 import { ModificarComandaDialog } from './ModificarComandaDialog';
@@ -7,13 +6,11 @@ import type { useCambioDeMozo } from './useCambioDeMozo';
 
 interface EntregasAbiertas {
   id: number;
-  volverACierre: boolean;
 }
 
 interface Props {
   alta: boolean;
   mesaInicial?: string;
-  cierreId: number | null;
   modificarId: number | null;
   entregas: EntregasAbiertas | null;
   cambioMozo: ReturnType<typeof useCambioDeMozo>;
@@ -23,16 +20,12 @@ interface Props {
   puedeMarcarListo: boolean;
   onAlta: (abierto: boolean) => void;
   onCreada: () => void;
-  onSalirCierre: () => void;
-  onCerrada: () => void;
-  onEntregasDesdeCierre: (id: number) => void;
   onSalirEntregas: () => void;
   onSalirModificar: () => void;
   onModificada: () => void;
 }
 
 export function AtencionDialogs(props: Props) {
-  const { cierreId } = props;
   return (
     <>
       {props.alta && (
@@ -40,14 +33,6 @@ export function AtencionDialogs(props: Props) {
           onCreada={props.onCreada}
           mesaInicial={props.mesaInicial}
           onSalir={() => props.onAlta(false)}
-        />
-      )}
-      {cierreId !== null && (
-        <CierreComandaDialog
-          id={cierreId}
-          onSalir={props.onSalirCierre}
-          onCerrada={props.onCerrada}
-          onEntregas={() => props.onEntregasDesdeCierre(cierreId)}
         />
       )}
       {props.entregas && (

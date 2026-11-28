@@ -10,9 +10,11 @@ import { DetalleDeMesaDialog } from './DetalleDeMesaDialog';
 import { ErrorDelBloque } from './ErrorDelBloque';
 import { FiltrosDelMapa } from './FiltrosDelMapa';
 import { LeyendaDelMapa } from './LeyendaDelMapa';
+import { OpcionesDeMesaOcupada } from './OpcionesDeMesaOcupada';
 import { agruparPorSector, contarPorEstado, filtrarMesas } from './logicaMapaDelLocal';
 import { PlanoDelLocal } from './PlanoDelLocal';
 import type { FiltroDelMapa, MesaDelMapa } from './types';
+import { useElegirMesaDelMapa, type PermisosDelMapa } from './useElegirMesaDelMapa';
 
 const SIN_FILTRO: FiltroDelMapa = { estado: 'TODAS', sectorId: null };
 
@@ -30,29 +32,44 @@ function SinCoincidencias({ onQuitarFiltro }: { onQuitarFiltro: () => void }) {
 interface PlanoConDetalleProps {
   mesas: MesaDelMapa[];
   filtro: FiltroDelMapa;
+  permisos: PermisosDelMapa;
 }
 
-/** Plano, leyenda y detalle de la mesa elegida (se marca en el plano mientras está abierto). */
-function PlanoConDetalle({ mesas, filtro }: PlanoConDetalleProps) {
+/**
+ * Plano, leyenda y detalle de la mesa elegida (se marca en el plano mientras está abierto). Una
+ * mesa ocupada o libre lleva directo a Atención al Público si el rol puede (ver `useElegirMesaDelMapa`).
+ */
+function PlanoConDetalle({ mesas, filtro, permisos }: PlanoConDetalleProps) {
   const [elegida, setElegida] = useState<MesaDelMapa | null>(null);
   const cerrar = useCallback(() => setElegida(null), []);
+  const { elegir, eleccion, cerrarOpciones } = useElegirMesaDelMapa(permisos, setElegida);
   return (
     <>
       <PlanoDelLocal
         sectores={agruparPorSector(mesas)}
         sectorId={filtro.sectorId}
         estado={filtro.estado}
-        seleccionadaId={elegida?.id ?? null}
-        onElegir={setElegida}
+        seleccionadaId={elegida?.id ?? eleccion?.mesa.id ?? null}
+        onElegir={elegir}
       />
       <LeyendaDelMapa />
       <DetalleDeMesaDialog mesa={elegida} onCerrar={cerrar} />
+      <OpcionesDeMesaOcupada
+        eleccion={eleccion}
+        puedeOperar={Boolean(permisos.puedeOperarComandas)}
+        puedeFacturar={Boolean(permisos.puedeFacturar)}
+        onVerDetalle={(mesa) => {
+          cerrarOpciones();
+          setElegida(mesa);
+        }}
+        onCerrar={cerrarOpciones}
+      />
     </>
   );
 }
 
 /** El sector elige qué zonas se dibujan; el estado no oculta mesas, atenúa las que no cumplen. */
-function Mapa({ mesas }: { mesas: MesaDelMapa[] }) {
+function Mapa({ mesas, permisos }: { mesas: MesaDelMapa[]; permisos: PermisosDelMapa }) {
   const [filtro, setFiltro] = useState<FiltroDelMapa>(SIN_FILTRO);
   const delSector = filtrarMesas(mesas, { estado: 'TODAS', sectorId: filtro.sectorId });
   const sinCoincidencias = mesas.length > 0 && filtrarMesas(delSector, filtro).length === 0;
@@ -70,13 +87,13 @@ function Mapa({ mesas }: { mesas: MesaDelMapa[] }) {
         <p className="py-6 text-center text-sm text-slate-500">No hay mesas registradas</p>
       )}
       {sinCoincidencias && <SinCoincidencias onQuitarFiltro={() => setFiltro(SIN_FILTRO)} />}
-      {mesas.length > 0 && <PlanoConDetalle mesas={mesas} filtro={filtro} />}
+      {mesas.length > 0 && <PlanoConDetalle mesas={mesas} filtro={filtro} permisos={permisos} />}
     </div>
   );
 }
 
 /** Mesas de hoy por sector, con su estado y las reservas activas del día (S4-06). */
-export function MapaDelLocal() {
+export function MapaDelLocal(permisos: PermisosDelMapa) {
   const mapa = useApi(() => obtenerMapaDelLocal(hoyLocal()), 'mapa-del-local');
   return (
     <Card>
@@ -89,7 +106,7 @@ export function MapaDelLocal() {
           <ErrorDelBloque mensaje={mapa.error} onReintentar={mapa.recargar} />
         )}
         {!mapa.cargando && mapa.error === null && mapa.datos !== null && (
-          <Mapa mesas={mapa.datos} />
+          <Mapa mesas={mapa.datos} permisos={permisos} />
         )}
       </CardContent>
     </Card>

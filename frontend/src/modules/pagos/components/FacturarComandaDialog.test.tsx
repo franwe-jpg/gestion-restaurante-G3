@@ -2,8 +2,14 @@ import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/re
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { ToastProvider } from '../../../shared/components/ui/toast';
-import { generarFactura, listarMediosPago, previsualizarFactura } from '../api';
-import type { Factura, FacturaPrevia, MedioPago } from '../types';
+import {
+  cerrarComanda,
+  generarFactura,
+  listarComandasPorFacturar,
+  listarMediosPago,
+  previsualizarFactura,
+} from '../api';
+import type { ComandaPorFacturar, Factura, FacturaPrevia, MedioPago } from '../types';
 
 import { FacturarComandaDialog } from './FacturarComandaDialog';
 
@@ -36,6 +42,27 @@ const PREVIA: FacturaPrevia = {
 
 const FACTURA = { id: 1, comanda_id: 12, total: '7101.00' } as Factura;
 
+const CERRADA_12: ComandaPorFacturar = {
+  comanda_id: 12,
+  estado: 'CERRADA',
+  mesa_id: 3,
+  mesa_numero: 3,
+  sector: 'Salón principal',
+  total: '7101.00',
+};
+
+const ABIERTA_15: ComandaPorFacturar = {
+  comanda_id: 15,
+  estado: 'ABIERTA',
+  mesa_id: 6,
+  mesa_numero: 6,
+  sector: 'Terraza',
+  total: '3000.00',
+};
+
+const OPCION_12 = 'Mesa 3 · Salón principal — Comanda #12';
+const OPCION_15 = 'Mesa 6 · Terraza — Comanda #15';
+
 function abrir(comandaInicial?: string) {
   const onGenerada = vi.fn();
   const onOpenChange = vi.fn();
@@ -51,8 +78,12 @@ function abrir(comandaInicial?: string) {
   return { onGenerada, onOpenChange };
 }
 
+async function elegir(opcion: string) {
+  fireEvent.click(await screen.findByRole('radio', { name: new RegExp(opcion) }));
+}
+
 async function verFactura() {
-  fireEvent.change(screen.getByLabelText(/N° de comanda/), { target: { value: '12' } });
+  await elegir(OPCION_12);
   fireEvent.click(screen.getByRole('button', { name: 'Ver factura' }));
   await screen.findByText(/Total a pagar/);
 }
@@ -63,6 +94,10 @@ beforeEach(() => {
     exito: true,
   });
   vi.mocked(previsualizarFactura).mockResolvedValue({ datos: PREVIA, exito: true });
+  vi.mocked(listarComandasPorFacturar).mockResolvedValue({
+    datos: [CERRADA_12, ABIERTA_15],
+    exito: true,
+  });
 });
 
 // Desmonta antes de resetear: con una comanda inicial, el selector de medios se monta al llegar
@@ -121,7 +156,7 @@ describe('FacturarComandaDialog: avisos y validaciones (HU-M6-01)', () => {
     });
     abrir();
 
-    fireEvent.change(screen.getByLabelText(/N° de comanda/), { target: { value: '12' } });
+    await elegir(OPCION_12);
     fireEvent.click(screen.getByRole('button', { name: 'Ver factura' }));
 
     expect(await screen.findByText('La comanda no está cerrada')).toBeInTheDocument();
@@ -145,12 +180,13 @@ describe('FacturarComandaDialog: avisos y validaciones (HU-M6-01)', () => {
     expect(onGenerada).not.toHaveBeenCalled();
   });
 
-  it('pide el número de comanda y no consulta si está vacío', async () => {
+  it('pide elegir una comanda y no consulta sin elección', async () => {
     abrir();
+    await screen.findByRole('radio', { name: new RegExp(OPCION_12) });
 
     fireEvent.click(screen.getByRole('button', { name: 'Ver factura' }));
 
-    expect(await screen.findByText('Ingresá el número de la comanda.')).toBeInTheDocument();
+    expect(await screen.findByText('Elegí una comanda.')).toBeInTheDocument();
     expect(previsualizarFactura).not.toHaveBeenCalled();
   });
 
@@ -174,10 +210,10 @@ describe('FacturarComandaDialog desde el enlace de Atención (S4-03)', () => {
     abrir('12');
     expect(await screen.findByText(/Total a pagar/)).toBeInTheDocument();
     expect(previsualizarFactura).toHaveBeenCalledWith(12);
-    expect(screen.queryByLabelText(/N° de comanda/)).not.toBeInTheDocument();
+    expect(screen.queryByRole('radio')).not.toBeInTheDocument();
   });
 
-  it('una comanda inexistente muestra el 404 y permite corregir el número (E09)', async () => {
+  it('una comanda inexistente muestra el 404 y permite elegir otra (E09)', async () => {
     vi.mocked(previsualizarFactura).mockResolvedValue({
       datos: null,
       exito: false,
@@ -185,7 +221,7 @@ describe('FacturarComandaDialog desde el enlace de Atención (S4-03)', () => {
     });
     abrir('99');
     expect(await screen.findByRole('alert')).toHaveTextContent('Comanda no encontrada');
-    expect(screen.getByLabelText(/N° de comanda/)).toHaveValue('99');
+    expect(await screen.findByRole('radio', { name: new RegExp(OPCION_12) })).not.toBeChecked();
   });
 
   it('una comanda ya facturada muestra el error y no genera otra factura (E11)', async () => {
@@ -199,9 +235,77 @@ describe('FacturarComandaDialog desde el enlace de Atención (S4-03)', () => {
     expect(generarFactura).not.toHaveBeenCalled();
   });
 
-  it('sin comanda inicial sigue pidiendo el número (E14)', () => {
+  it('sin comanda inicial muestra la lista sin nada elegido (E14)', async () => {
     abrir();
-    expect(screen.getByLabelText(/N° de comanda/)).toHaveValue('');
+    expect(await screen.findByRole('radio', { name: new RegExp(OPCION_12) })).not.toBeChecked();
     expect(previsualizarFactura).not.toHaveBeenCalled();
+  });
+});
+
+describe('FacturarComandaDialog: lista de comandas por facturar', () => {
+  it('muestra cada mesa con su sector, la comanda, el estado y el total', async () => {
+    abrir();
+
+    const opcion = await screen.findByRole('radio', { name: new RegExp(OPCION_15) });
+
+    expect(opcion.closest('label')).toHaveTextContent('Abierta');
+    expect(opcion.closest('label')).toHaveTextContent('$ 3.000,00');
+    expect(
+      screen.getByRole('radio', { name: new RegExp(OPCION_12) }).closest('label'),
+    ).toHaveTextContent('Cerrada');
+  });
+
+  it('sin comandas pendientes informa «No hay comandas para facturar.»', async () => {
+    vi.mocked(listarComandasPorFacturar).mockResolvedValue({ datos: [], exito: true });
+    abrir();
+
+    expect(await screen.findByText('No hay comandas para facturar.')).toBeInTheDocument();
+  });
+});
+
+describe('FacturarComandaDialog: comanda abierta', () => {
+  it('una comanda abierta avisa, se cierra al continuar y pasa al detalle', async () => {
+    vi.mocked(cerrarComanda).mockResolvedValue({ datos: { id: 15 }, exito: true });
+    vi.mocked(previsualizarFactura).mockResolvedValue({
+      datos: { ...PREVIA, comanda_id: 15 },
+      exito: true,
+    });
+    abrir();
+
+    await elegir(OPCION_15);
+    expect(
+      screen.getByText(
+        'La comanda #15 está abierta: al continuar se cerrará, se marcará todo como listo y entregado y se liberará la mesa 6.',
+      ),
+    ).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Cerrar y ver factura' }));
+
+    expect(await screen.findByText(/Total a pagar/)).toBeInTheDocument();
+    expect(cerrarComanda).toHaveBeenCalledWith(15);
+    expect(previsualizarFactura).toHaveBeenCalledWith(15);
+  });
+
+  it('si el cierre falla muestra el error y sigue en el paso 1', async () => {
+    vi.mocked(cerrarComanda).mockResolvedValue({
+      datos: null,
+      exito: false,
+      error: 'Solo se puede cerrar una comanda ABIERTA',
+    });
+    abrir();
+
+    await elegir(OPCION_15);
+    fireEvent.click(screen.getByRole('button', { name: 'Cerrar y ver factura' }));
+
+    expect(await screen.findByText('Solo se puede cerrar una comanda ABIERTA')).toBeInTheDocument();
+    expect(previsualizarFactura).not.toHaveBeenCalled();
+    expect(screen.getByRole('radio', { name: new RegExp(OPCION_15) })).toBeChecked();
+  });
+
+  it('una comanda cerrada no se vuelve a cerrar', async () => {
+    abrir();
+
+    await verFactura();
+
+    expect(cerrarComanda).not.toHaveBeenCalled();
   });
 });
