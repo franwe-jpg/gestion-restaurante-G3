@@ -1,4 +1,4 @@
-import { render, screen, waitFor } from '@testing-library/react';
+import { render, screen, waitFor, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -65,6 +65,29 @@ describe('Inicio: según el rol', () => {
     expect(screen.queryByRole('link', { name: 'Nueva reserva' })).not.toBeInTheDocument();
     await waitFor(() => expect(api.obtenerMapaDelLocal).not.toHaveBeenCalled());
     expect(api.obtenerCajaDelDia).not.toHaveBeenCalled();
+  });
+
+  it('el chef ve Inicio con sus accesos (sin mapa) y la carta', () => {
+    usarRoles(['CHEF']);
+    renderizar();
+
+    const accesos = screen.getByRole('heading', { name: 'Tus accesos' }).closest('div')
+      ?.parentElement as HTMLElement;
+    expect(within(accesos).getByRole('link', { name: /Atención al Público/ })).toHaveAttribute(
+      'href',
+      '/atencion',
+    );
+    expect(within(accesos).getByRole('link', { name: /Reservas/ })).toBeInTheDocument();
+    expect(within(accesos).queryByRole('link', { name: /Pagos/ })).toBeNull();
+    expect(screen.queryByRole('group', { name: 'Plano del local' })).toBeNull();
+  });
+
+  it('el mozo ve el mapa y no la lista de accesos', async () => {
+    usarRoles(['MOZO']);
+    renderizar();
+
+    expect(await screen.findByText('No hay mesas registradas')).toBeInTheDocument();
+    expect(screen.queryByRole('heading', { name: 'Tus accesos' })).toBeNull();
   });
 
   it('el chef ve la tarjeta «Carta» sin «Gestionar carta»', () => {

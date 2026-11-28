@@ -66,6 +66,14 @@ def contar_mesas_del_sector(db: Session, sector_id: int) -> int:
     return db.scalar(consulta) or 0
 
 
+def numeros_de_mesas(db: Session, mesa_ids: list[int]) -> dict[int, int]:
+    """Número de cada mesa pedida, en una sola consulta; solo lectura."""
+    if not mesa_ids:
+        return {}
+    consulta = select(Mesa.id, Mesa.numero).where(Mesa.id.in_(mesa_ids))
+    return {mesa_id: numero for mesa_id, numero in db.execute(consulta)}
+
+
 def listar_mesas(
     db: Session, parametros: ParametrosPaginacion
 ) -> tuple[list[tuple[Mesa, Sector]], int]:

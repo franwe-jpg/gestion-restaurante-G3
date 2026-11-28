@@ -133,7 +133,7 @@ function EncabezadoDePagos({ pestana, onFacturar, onNuevoMedioPago }: Encabezado
   return (
     <PageHeader
       titulo="Pagos"
-      descripcion={DESCRIPCIONES[pestana] ?? DESCRIPCIONES.medios}
+      descripcion={DESCRIPCIONES[pestana] ?? DESCRIPCIONES.facturas}
       acciones={
         <div className="flex w-full flex-col gap-2 sm:w-auto sm:flex-row sm:items-center">
           {pestana === 'medios' && onNuevoMedioPago && (
@@ -176,6 +176,11 @@ function PestanasDePagos({
       onCambiar={onCambiarPestana}
       items={[
         {
+          id: 'facturas',
+          etiqueta: 'Facturas',
+          contenido: <FacturasPanel key={refrescoFacturas} />,
+        },
+        {
           id: 'medios',
           etiqueta: 'Medios de pago',
           contenido: (
@@ -186,11 +191,6 @@ function PestanasDePagos({
               onEditar={onEditarMedioPago}
             />
           ),
-        },
-        {
-          id: 'facturas',
-          etiqueta: 'Facturas',
-          contenido: <FacturasPanel key={refrescoFacturas} />,
         },
       ]}
     />
@@ -236,7 +236,7 @@ function useFacturacion() {
 export function PagosPage() {
   const gestiona = useSesion().puede('PAGOS_GESTIONAR');
   const { comandaInicial, facturando, setFacturando, abrirSinComanda } = useFacturacion();
-  const [pestana, setPestana] = useState('medios');
+  const [pestana, setPestana] = useState('facturas');
   const [refrescoFacturas, setRefrescoFacturas] = useState(0);
   const [incluirDeshabilitados, setIncluirDeshabilitados] = useState(false);
   const listado = useMediosPagoDelModulo(incluirDeshabilitados);

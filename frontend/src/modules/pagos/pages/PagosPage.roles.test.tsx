@@ -39,6 +39,8 @@ function mostrar() {
       </ConfirmContext.Provider>
     </MemoryRouter>,
   );
+  // La pestaña inicial es «Facturas»; estas pruebas miran los medios de pago.
+  fireEvent.click(screen.getByRole('tab', { name: 'Medios de pago' }));
 }
 
 beforeEach(() => {

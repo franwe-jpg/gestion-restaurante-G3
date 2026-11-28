@@ -63,6 +63,55 @@ def test_listar_comandas_incluye_mesa_estado_sin_filtro_implicito(
     assert pagina["items"][0]["fecha_hora"] == "2026-10-31T12:30:15.123456Z"
 
 
+def test_listar_comandas_informa_numero_de_mesa_y_si_esta_facturada(
+    cliente: TestClient, db: Session, comanda: Comanda
+) -> None:
+    db.execute(text("UPDATE mesas SET numero = 7 WHERE id = 1"))
+    cerrada = Comanda(mesa_id=2, estado=EstadoComanda.CERRADA, fecha_hora=comanda.fecha_hora)
+    facturada = Comanda(mesa_id=2, estado=EstadoComanda.CERRADA, fecha_hora=comanda.fecha_hora)
+    db.add_all([cerrada, facturada])
+    db.commit()
+    db.execute(
+        text(
+            "INSERT INTO facturas (comanda_id, fecha_emision, total, saldo_pendiente, estado) "
+            "VALUES (:id, '2026-10-31T13:00:00+00:00', 10, 10, 'ADEUDADA')"
+        ),
+        {"id": facturada.id},
+    )
+    db.commit()
+
+    items = {i["id"]: i for i in cliente.get("/api/v1/comandas").json()["items"]}
+
+    assert (items[comanda.id]["mesa_numero"], items[comanda.id]["facturada"]) == (7, False)
+    assert (items[cerrada.id]["mesa_numero"], items[cerrada.id]["facturada"]) == (2, False)
+    assert items[facturada.id]["facturada"] is True
+
+
+def test_listar_comandas_consulta_facturas_y_mesas_una_vez_por_pagina(
+    db: Session, comanda: Comanda, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from app.modules.atencion import adaptadores
+    from app.modules.atencion import service as atencion_service
+    from app.modules.pagos import service as pagos_service
+    from app.shared.paginacion import ParametrosPaginacion
+
+    db.add_all([Comanda(mesa_id=2, estado=EstadoComanda.CERRADA) for _ in range(3)])
+    db.commit()
+    llamadas: list[str] = []
+    original_facturas, original_mesas = pagos_service.ids_facturadas, adaptadores.numeros_de_mesas
+    monkeypatch.setattr(
+        pagos_service, "ids_facturadas", lambda *a: llamadas.append("f") or original_facturas(*a)
+    )
+    monkeypatch.setattr(
+        adaptadores, "numeros_de_mesas", lambda *a: llamadas.append("m") or original_mesas(*a)
+    )
+
+    pagina = atencion_service.listar_comandas(db, ParametrosPaginacion())
+
+    assert len(pagina.items) == 4
+    assert sorted(llamadas) == ["f", "m"]
+
+
 def test_listar_comandas_sin_registros_devuelve_pagina_vacia(cliente: TestClient) -> None:
     respuesta = cliente.get("/api/v1/comandas")
 

@@ -71,3 +71,16 @@ def test_get_comandas_por_facturar_responde_la_lista_con_numero_de_mesa(
             "total": "7101.00",
         }
     ]
+
+
+def test_ids_facturadas_devuelve_solo_las_pedidas_que_tienen_factura(
+    db: Session, fabrica_comanda: FabricaComanda
+) -> None:
+    facturada = fabrica_comanda(EstadoComanda.CERRADA)
+    sin_factura = fabrica_comanda(EstadoComanda.CERRADA)
+    otra_facturada = fabrica_comanda(EstadoComanda.CERRADA)
+    _facturar(db, facturada)
+    _facturar(db, otra_facturada)
+
+    assert service.ids_facturadas(db, [facturada, sin_factura]) == {facturada}
+    assert service.ids_facturadas(db, []) == set()

@@ -1,13 +1,4 @@
-import {
-  Ban,
-  CheckCircle2,
-  ClipboardList,
-  FilterX,
-  Pencil,
-  Receipt,
-  RotateCcw,
-  UserRoundCog,
-} from 'lucide-react';
+import { Ban, ClipboardList, FilterX, Pencil, RotateCcw, UserRoundCog } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
 
 import { EmptyState } from '../../../shared/components/EmptyState';
@@ -16,8 +7,10 @@ import { DataTable } from '../../../shared/components/ui/data-table';
 import type { ColumnaTabla } from '../../../shared/components/ui/data-table';
 import { Pagination } from '../../../shared/components/ui/pagination';
 import { PaginationSummary } from '../../../shared/components/ui/pagination-summary';
+import { Badge } from '../../../shared/components/ui/badge';
 import { StatusBadge } from '../../../shared/components/ui/status-badge';
 import { formatearFecha, formatearHora } from '../../../shared/lib/format';
+import { cn } from '../../../shared/lib/utils';
 import type { Pagina } from '../../../shared/types';
 import type { ComandaResumen, MozoSeleccionable } from '../types';
 import { nombreDeMozo } from './catalogoComanda';
@@ -29,7 +22,7 @@ interface Props {
   ocupado: boolean;
   /** Sin `COMANDAS_OPERAR` la fila solo permite ver el detalle. */
   puedeOperar: boolean;
-  /** Sin `PAGOS_OPERAR` no se ofrece «Facturar». */
+  /** Sin `PAGOS_OPERAR` no se ofrece «Cobrar». */
   puedeFacturar: boolean;
   onCerrar: (id: number) => void;
   onEntregas: (id: number) => void;
@@ -57,7 +50,7 @@ function columnasDeComandas(
     {
       clave: 'mesa',
       encabezado: 'Mesa',
-      render: (comanda) => comanda.mesa_id,
+      render: (comanda) => comanda.mesa_numero ?? comanda.mesa_id,
     },
     {
       clave: 'mozo',
@@ -70,16 +63,16 @@ function columnasDeComandas(
       render: (comanda) => <StatusBadge estado={comanda.estado} />,
     },
     {
-      clave: 'fecha',
-      encabezado: 'Fecha',
-      className: 'whitespace-nowrap',
-      render: (comanda) => formatearFecha(comanda.fecha_hora),
+      clave: 'factura',
+      encabezado: 'Factura',
+      render: (comanda) => <EstadoDeFactura comanda={comanda} />,
     },
     {
-      clave: 'hora',
-      encabezado: 'Hora',
+      clave: 'fecha',
+      encabezado: 'Fecha y hora',
       className: 'whitespace-nowrap',
-      render: (comanda) => formatearHora(comanda.fecha_hora),
+      render: (comanda) =>
+        `${formatearFecha(comanda.fecha_hora)} ${formatearHora(comanda.fecha_hora)}`,
     },
     {
       clave: 'acciones',
@@ -90,6 +83,16 @@ function columnasDeComandas(
       },
     },
   ];
+}
+
+/** Solo una comanda CERRADA se factura: para las demás no aplica. */
+function EstadoDeFactura({ comanda }: { comanda: ComandaResumen }) {
+  if (comanda.estado !== 'CERRADA') return <span className="text-slate-400">—</span>;
+  return comanda.facturada ? (
+    <Badge variant="success">Facturada</Badge>
+  ) : (
+    <Badge variant="warning">Sin facturar</Badge>
+  );
 }
 
 function PieDeComandas({
@@ -256,23 +259,73 @@ function BotonVerDetalle({ id, onEntregas }: { id: number; onEntregas: (id: numb
   );
 }
 
-function AccionesComanda({ puedeOperar, ...props }: AccionesProps) {
-  if (!puedeOperar) return <BotonVerDetalle id={props.comanda.id} onEntregas={props.onEntregas} />;
-  return <AccionesDeOperacion {...props} />;
+const ANCHO_SEGUNDO_BOTON = 'w-[4.5rem] justify-center';
+
+/**
+ * Segundo botón de texto: «Cerrar» en una ABIERTA (quien opera) y «Cobrar» en una CERRADA (quien
+ * cobra; deshabilitado si ya está facturada). Sin acción, deja el lugar para que las filas alineen.
+ */
+function BotonSegundo({
+  comanda,
+  ocupado,
+  puedeOperar,
+  puedeFacturar,
+  onCerrar,
+  onFacturar,
+}: AccionesProps) {
+  const { id, estado, facturada = false } = comanda;
+  if (estado === 'ABIERTA' && puedeOperar) {
+    return (
+      <Button
+        variant="brand-outline"
+        size="sm"
+        className={ANCHO_SEGUNDO_BOTON}
+        aria-label={`Cerrar comanda #${id}`}
+        disabled={ocupado}
+        onClick={() => onCerrar(id)}
+      >
+        Cerrar
+      </Button>
+    );
+  }
+  if (estado === 'CERRADA' && puedeFacturar) {
+    return (
+      <Button
+        variant="brand-outline"
+        size="sm"
+        className={ANCHO_SEGUNDO_BOTON}
+        aria-label={`Cobrar comanda #${id}`}
+        title={facturada ? 'Ya está facturada' : 'Cobrar'}
+        disabled={ocupado || facturada}
+        onClick={() => onFacturar(id)}
+      >
+        Cobrar
+      </Button>
+    );
+  }
+  return <span aria-hidden="true" className={cn('inline-block', ANCHO_SEGUNDO_BOTON)} />;
 }
 
-type AccionesDeOperacionProps = Omit<AccionesProps, 'puedeOperar'>;
+function AccionesComanda(props: AccionesProps) {
+  const { comanda, puedeOperar, onEntregas } = props;
+  return (
+    <div className="flex items-center justify-end gap-1 whitespace-nowrap">
+      {comanda.estado === 'ABIERTA' && puedeOperar ? (
+        <BotonEntregas id={comanda.id} onEntregas={onEntregas} />
+      ) : (
+        <BotonVerDetalle id={comanda.id} onEntregas={onEntregas} />
+      )}
+      <BotonSegundo {...props} />
+      {puedeOperar && <AccionesSecundarias {...props} />}
+    </div>
+  );
+}
 
-function AccionesSecundarias({
-  props,
-  abierta,
-  cerrada,
-}: {
-  props: AccionesDeOperacionProps;
-  abierta: boolean;
-  cerrada: boolean;
-}) {
-  const { comanda, ocupado, onModificar, onReabrir, onCerrar } = props;
+/** Íconos de quien opera: modificar, cambiar mozo, reabrir (no si ya se facturó) y anular. */
+function AccionesSecundarias(props: AccionesProps) {
+  const { comanda, ocupado, onModificar, onReabrir, onAnular } = props;
+  const abierta = comanda.estado === 'ABIERTA';
+  const facturada = comanda.facturada === true;
   return (
     <>
       <BotonIcono
@@ -290,34 +343,12 @@ function AccionesSecundarias({
       />
       <BotonIcono
         etiqueta={`Reabrir comanda #${comanda.id}`}
-        title="Reabrir"
+        title={facturada ? 'Ya está facturada' : 'Reabrir'}
         icono={RotateCcw}
-        disabled={ocupado || !cerrada}
+        disabled={ocupado || comanda.estado !== 'CERRADA' || facturada}
         onClick={() => onReabrir(comanda.id)}
       />
-      <BotonIcono
-        etiqueta={`Cerrar comanda #${comanda.id}`}
-        title="Cerrar"
-        icono={CheckCircle2}
-        disabled={ocupado || !abierta}
-        onClick={() => onCerrar(comanda.id)}
-      />
-    </>
-  );
-}
-
-function AccionesDeOperacion(props: AccionesDeOperacionProps) {
-  const { comanda, ocupado, puedeFacturar, onAnular, onEntregas, onFacturar } = props;
-  const abierta = comanda.estado === 'ABIERTA';
-  const cerrada = comanda.estado === 'CERRADA';
-  return (
-    <div className="flex items-center justify-end gap-1 whitespace-nowrap">
       {abierta ? (
-        <BotonEntregas id={comanda.id} onEntregas={onEntregas} />
-      ) : (
-        <BotonVerDetalle id={comanda.id} onEntregas={onEntregas} />
-      )}
-      {abierta && (
         <BotonIcono
           etiqueta={`Anular comanda #${comanda.id}`}
           title="Anular comanda"
@@ -326,17 +357,9 @@ function AccionesDeOperacion(props: AccionesDeOperacionProps) {
           disabled={ocupado}
           onClick={() => onAnular(comanda.id)}
         />
+      ) : (
+        <span aria-hidden="true" className="inline-block w-8" />
       )}
-      <AccionesSecundarias props={props} abierta={abierta} cerrada={cerrada} />
-      {cerrada && puedeFacturar && (
-        <BotonIcono
-          etiqueta={`Facturar comanda #${comanda.id}`}
-          title="Facturar"
-          icono={Receipt}
-          disabled={ocupado}
-          onClick={() => onFacturar(comanda.id)}
-        />
-      )}
-    </div>
+    </>
   );
 }

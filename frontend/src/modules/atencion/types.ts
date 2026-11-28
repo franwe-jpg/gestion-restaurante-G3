@@ -6,6 +6,9 @@ export interface ComandaResumen {
   mozo_id: number | null;
   estado: EstadoComanda;
   fecha_hora: string;
+  /** Solo en el listado: número de la mesa (M3) y si la comanda ya tiene factura (M6). */
+  mesa_numero?: number | null;
+  facturada?: boolean;
 }
 export interface DetalleComandaCrear {
   producto_id: number | null;

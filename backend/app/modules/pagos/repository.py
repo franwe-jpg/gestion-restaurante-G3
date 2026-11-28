@@ -55,6 +55,14 @@ def existe_factura_de_comanda(db: Session, comanda_id: int) -> bool:
     )
 
 
+def comandas_facturadas_entre(db: Session, comanda_ids: list[int]) -> set[int]:
+    """Cuáles de las comandas pedidas tienen factura, en una sola consulta; solo lectura."""
+    if not comanda_ids:
+        return set()
+    consulta = select(Factura.comanda_id).where(Factura.comanda_id.in_(comanda_ids))
+    return set(db.scalars(consulta))
+
+
 def listar_ids_comandas_facturadas(db: Session) -> set[int]:
     """Ids de las comandas que ya tienen factura, sin importar su estado; solo lectura."""
     return set(db.scalars(select(Factura.comanda_id)))

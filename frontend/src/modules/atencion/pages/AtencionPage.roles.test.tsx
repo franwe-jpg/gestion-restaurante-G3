@@ -95,7 +95,7 @@ describe('Atención: el encargado y el mozo operan', () => {
       expect(screen.getByRole('button', { name: 'Cerrar comanda #3' })).toBeInTheDocument();
       expect(screen.getByRole('button', { name: 'Anular comanda #3' })).toBeInTheDocument();
       expect(screen.getByRole('button', { name: 'Reabrir comanda #4' })).toBeInTheDocument();
-      expect(screen.getByRole('button', { name: 'Facturar comanda #4' })).toBeInTheDocument();
+      expect(screen.getByRole('button', { name: 'Cobrar comanda #4' })).toBeInTheDocument();
       expect(screen.getByRole('tab', { name: 'Comandas' })).toHaveAttribute(
         'aria-selected',
         'true',

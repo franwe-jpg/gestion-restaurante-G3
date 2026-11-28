@@ -101,7 +101,10 @@ it('informa conjunto vacío y no ofrece cerrar comandas ya cerradas', async () =
     datos: { ...PAGINA, items: [{ ...COMANDA, estado: 'CERRADA' }] },
   });
   render(<AtencionPage />);
-  expect(await screen.findByRole('button', { name: 'Cerrar comanda #3' })).toBeDisabled();
+  expect(
+    await screen.findByRole('button', { name: 'Ver detalle de la comanda #3' }),
+  ).toBeInTheDocument();
+  expect(screen.queryByRole('button', { name: 'Cerrar comanda #3' })).toBeNull();
 });
 
 it('usa estados vacíos distintos para colección sin registros y filtros sin coincidencias', async () => {
@@ -329,6 +332,17 @@ it('«Cerrar» confirma que se entrega todo y libera la mesa, cierra y actualiza
   await waitFor(() => expect(api.cerrarComanda).toHaveBeenCalledWith(3));
   expect(await screen.findByText('Comanda cerrada')).toBeInTheDocument();
   await waitFor(() => expect(api.listarComandas).toHaveBeenCalledTimes(2));
+});
+
+it('la confirmación nombra el número real de la mesa que trae el listado', async () => {
+  vi.mocked(api.listarComandas).mockResolvedValue({
+    exito: true,
+    datos: { ...PAGINA, items: [{ ...COMANDA, mesa_numero: 12 }] },
+  });
+  await renderConConfirmacion();
+  fireEvent.click(await screen.findByRole('button', { name: 'Cerrar comanda #3' }));
+  const confirmacion = await screen.findByRole('dialog', { name: '¿Cerrar la comanda #3?' });
+  expect(confirmacion).toHaveTextContent('se liberará la mesa 12.');
 });
 
 it('al cancelar la confirmación no cierra', async () => {
@@ -570,24 +584,24 @@ describe('AtencionPage · enlace Comanda → Factura (S4-03)', () => {
   const CERRADA = { ...COMANDA, id: 4, estado: 'CERRADA' as const };
   const ANULADA = { ...COMANDA, id: 5, estado: 'ANULADA' as const };
 
-  it('ofrece «Facturar» solo en comandas CERRADA (E12)', async () => {
+  it('ofrece «Cobrar» solo en comandas CERRADA (E12)', async () => {
     vi.mocked(api.listarComandas).mockResolvedValue({
       exito: true,
       datos: { ...PAGINA, items: [COMANDA, CERRADA, ANULADA], total: 3 },
     });
     render(<AtencionPage />);
     await screen.findByText('Comanda #4');
-    expect(screen.getAllByRole('button', { name: /^Facturar comanda/ })).toHaveLength(1);
-    expect(screen.getByRole('button', { name: 'Facturar comanda #4' })).toBeInTheDocument();
+    expect(screen.getAllByRole('button', { name: /^Cobrar comanda/ })).toHaveLength(1);
+    expect(screen.getByRole('button', { name: 'Cobrar comanda #4' })).toBeEnabled();
   });
 
-  it('«Facturar» navega a /pagos?comanda=<id> (E07)', async () => {
+  it('«Cobrar» navega a /pagos?comanda=<id> (E07)', async () => {
     vi.mocked(api.listarComandas).mockResolvedValue({
       exito: true,
       datos: { ...PAGINA, items: [CERRADA], total: 1 },
     });
     renderEn('/atencion');
-    fireEvent.click(await screen.findByRole('button', { name: 'Facturar comanda #4' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Cobrar comanda #4' }));
     expect(screen.getByTestId('ubicacion')).toHaveTextContent('/pagos?comanda=4');
   });
 
@@ -598,6 +612,6 @@ describe('AtencionPage · enlace Comanda → Factura (S4-03)', () => {
     });
     render(<AtencionPage />);
     await screen.findByRole('heading', { name: 'No hay comandas registradas' });
-    expect(screen.queryByRole('button', { name: /Facturar comanda/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Cobrar comanda/ })).not.toBeInTheDocument();
   });
 });

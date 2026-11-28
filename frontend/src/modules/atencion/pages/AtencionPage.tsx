@@ -102,15 +102,18 @@ function useEntregasConEnlace() {
   return modal;
 }
 
+/** Número real de la mesa (lo trae el listado); si faltara, el id. */
+function mesaDeLaFila(comanda?: { mesa_id: number; mesa_numero?: number | null }) {
+  return comanda === undefined ? undefined : (comanda.mesa_numero ?? comanda.mesa_id);
+}
+
 /** «Cerrar» de una fila: el aviso nombra la mesa de esa comanda. */
 function useCerrarDelListado(
   comandas: ReturnType<typeof useComandas>,
   avisar: (mensaje: string) => void,
 ) {
-  return useCerrarComanda(
-    comandas.recargar,
-    avisar,
-    (id) => comandas.pagina?.items.find((comanda) => comanda.id === id)?.mesa_id,
+  return useCerrarComanda(comandas.recargar, avisar, (id) =>
+    mesaDeLaFila(comandas.pagina?.items.find((comanda) => comanda.id === id)),
   );
 }
 

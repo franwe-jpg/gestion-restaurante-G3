@@ -669,3 +669,14 @@ def test_liberar_mesa_no_ocupada_no_cambia_ni_falla(
 def test_liberar_mesa_inexistente(db: Session) -> None:
     with pytest.raises(NoEncontradoError, match="La mesa 999 no existe"):
         service.liberar_mesa(db, 999)
+
+
+def test_numeros_de_mesas_devuelve_el_numero_por_id_en_una_consulta(
+    db: Session, fabrica_sector, fabrica_mesa
+) -> None:
+    salon = fabrica_sector("Salón principal")
+    a = fabrica_mesa(salon, numero=4)
+    b = fabrica_mesa(salon, numero=9)
+
+    assert service.numeros_de_mesas(db, [a.id, b.id, 999]) == {a.id: 4, b.id: 9}
+    assert service.numeros_de_mesas(db, []) == {}

@@ -215,6 +215,11 @@ def dar_de_baja_sector(db: Session, sector_id: int) -> SectorSalida:
     return SectorSalida.model_validate(sector)
 
 
+def numeros_de_mesas(db: Session, mesa_ids: list[int]) -> dict[int, int]:
+    """Número de cada mesa por id, para listados de otros módulos (M4); sin modificar datos."""
+    return repository.numeros_de_mesas(db, mesa_ids)
+
+
 def listar_mesas(db: Session, parametros: ParametrosPaginacion) -> Pagina[MesaSalida]:
     """Listado paginado de mesas con su sector (HU-M3-08)."""
     filas, total = repository.listar_mesas(db, parametros)

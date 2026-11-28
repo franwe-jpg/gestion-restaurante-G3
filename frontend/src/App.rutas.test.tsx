@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react';
+import { render, screen, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -117,6 +117,21 @@ describe('rutas por rol', () => {
 
     expect(screen.getByRole('heading', { name: 'Reportes' })).toBeInTheDocument();
   });
+
+  it.each([['MOZO'], ['CHEF']] as const)(
+    'el %s entra a Inicio (/) y lo ve en el menú',
+    async (rol) => {
+      usarRoles([rol]);
+      renderizar('/');
+
+      expect(
+        await screen.findByRole('heading', { name: 'Panel de Administración' }),
+      ).toBeInTheDocument();
+      const menu = screen.getByRole('navigation', { name: 'Módulos del restaurante' });
+      expect(within(menu).getByRole('link', { name: 'Inicio' })).toHaveAttribute('href', '/');
+      expect(screen.getByRole('heading', { name: 'Carta' })).toBeInTheDocument();
+    },
+  );
 
   it('el mozo entra a /pagos', async () => {
     usarRoles(['MOZO']);

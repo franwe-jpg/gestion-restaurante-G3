@@ -48,7 +48,8 @@ function UbicacionActual() {
   return <p data-testid="ubicacion">{ubicacion.pathname + ubicacion.search}</p>;
 }
 
-function mostrar(ruta = '/pagos') {
+/** Abre Pagos; por defecto pasa a «Medios de pago» (la pestaña inicial es «Facturas»). */
+function mostrar(ruta = '/pagos', pestana: 'Facturas' | 'Medios de pago' = 'Medios de pago') {
   render(
     <MemoryRouter initialEntries={[ruta]}>
       <ConfirmContext.Provider value={confirmar}>
@@ -59,11 +60,18 @@ function mostrar(ruta = '/pagos') {
       </ConfirmContext.Provider>
     </MemoryRouter>,
   );
+  if (pestana === 'Medios de pago') {
+    fireEvent.click(screen.getByRole('tab', { name: 'Medios de pago' }));
+  }
 }
 
 beforeEach(() => {
   vi.mocked(listarMediosPago).mockResolvedValue(pagina([EFECTIVO]));
   vi.mocked(listarComandasPorFacturar).mockResolvedValue({ datos: [], exito: true });
+  vi.mocked(listarFacturas).mockResolvedValue({
+    datos: { items: [], total: 0, limit: 50, offset: 0 },
+    exito: true,
+  });
 });
 
 // Desmonta antes de resetear: un efecto pendiente (por ejemplo, el diálogo abierto con
@@ -74,6 +82,18 @@ afterEach(() => {
 });
 
 describe('PagosPage', () => {
+  it('abre en la pestaña «Facturas»; «Medios de pago» va segunda', async () => {
+    mostrar('/pagos', 'Facturas');
+
+    const pestanas = screen.getAllByRole('tab').map((p) => p.textContent);
+    expect(pestanas).toEqual(['Facturas', 'Medios de pago']);
+    expect(screen.getByRole('tab', { name: 'Facturas' })).toHaveAttribute('aria-selected', 'true');
+    expect(screen.getByText('Facturas emitidas y saldo pendiente.')).toBeInTheDocument();
+    await waitFor(() => expect(listarFacturas).toHaveBeenCalled());
+  });
+});
+
+describe('PagosPage: medios de pago y facturar', () => {
   it('abre el diálogo para facturar una comanda (HU-M6-01)', async () => {
     mostrar();
     await screen.findByText('Efectivo', { selector: 'span.font-medium' });

@@ -148,6 +148,11 @@ def _a_detalle_factura(
     )
 
 
+def ids_facturadas(db: Session, comanda_ids: list[int]) -> set[int]:
+    """Cuáles de las comandas tienen factura (para el listado de M4, sin N+1)."""
+    return repository.comandas_facturadas_entre(db, comanda_ids)
+
+
 def esta_facturada(db: Session, comanda_id: int) -> bool:
     """Indica si existe una factura asociada a la Comanda, sin importar su estado."""
     return repository.existe_factura_de_comanda(db, comanda_id)

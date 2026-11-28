@@ -17,6 +17,7 @@ from app.modules.atencion.schemas import (
     ClienteModificar,
     ClienteNuevo,
     ClienteSalida,
+    ComandaListado,
     ComandaModificar,
     DetalleEntrega,
     DetallePendiente,
@@ -29,7 +30,6 @@ from app.modules.atencion.schemas import (
 )
 from app.shared.contratos.comanda import (
     ComandaCrear,
-    ComandaResumen,
     ComandaSalida,
     DetalleComandaCrear,
     DetalleComandaSalida,
@@ -273,21 +273,34 @@ def _cotizar(
     return DetalleComandaSalida.model_validate(valores)
 
 
+def _facturadas_y_mesas(db: Session, comandas: list) -> tuple[set[int], dict[int, int]]:
+    """Una consulta a M6 (facturadas) y una a M3 (números de mesa) por página."""
+    pagos = import_module("app.modules.pagos.service")
+    adaptadores = import_module("app.modules.atencion.adaptadores")
+    facturadas = pagos.ids_facturadas(db, [c.id for c in comandas])
+    numeros = adaptadores.numeros_de_mesas(db, sorted({c.mesa_id for c in comandas}))
+    return facturadas, numeros
+
+
 def listar_comandas(
     db: Session,
     parametros: ParametrosPaginacion,
     mesa_id: int | None = None,
     estado: EstadoComanda | None = None,
-) -> Pagina[ComandaResumen]:
+) -> Pagina[ComandaListado]:
+    """Página de comandas con el número de mesa y si cada una ya tiene factura (sin N+1)."""
     comandas, total = repository.listar_comandas(db, parametros, mesa_id, estado)
+    facturadas, numeros = _facturadas_y_mesas(db, comandas)
     return Pagina(
         items=[
-            ComandaResumen(
+            ComandaListado(
                 id=comanda.id,
                 mesa_id=comanda.mesa_id,
                 mozo_id=comanda.mozo_id,
                 estado=EstadoComanda(comanda.estado),
                 fecha_hora=comanda.fecha_hora,
+                mesa_numero=numeros.get(comanda.mesa_id),
+                facturada=comanda.id in facturadas,
             )
             for comanda in comandas
         ],
