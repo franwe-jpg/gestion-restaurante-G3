@@ -14,7 +14,7 @@ export const DOCUMENTOS: DocumentoDelProyecto[] = [
     url: '/infografia.html',
     nombreArchivo: 'infografia.html',
     tipo: 'infografia',
-    disponible: false,
+    disponible: true,
   },
   {
     etiqueta: 'Documento ISFPP',
