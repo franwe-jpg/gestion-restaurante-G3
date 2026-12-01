@@ -1,0 +1,1977 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Fogón del Valle · Infografía</title>
+    <meta
+      name="description"
+      content="Infografía del Sistema de Gestión de Restaurante Fogón del Valle. ISFPP 2026, Grupo 3, Ingeniería de Software III, UNPSJB."
+    />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      rel="stylesheet"
+      href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;500;600;700&display=swap"
+    />
+
+    <!--
+  Fuentes de cada dato (ISFPP 2026 · Grupo 3). Medición del 28/11/2026 sobre la rama
+  feature/EXT-01-carta-publica (con cambios sin confirmar); referencias remotas sin actualizar
+  (sin git fetch): origin/main y origin/develop al 18/11/2026.
+
+  Sección 10 · El proyecto en números
+    440 commits ........ git rev-list --count origin/main
+    82 PR integrados ... gh pr list -R franwe-jpg/gestion-restaurante-G3 --state merged --limit 1000 --json number | jq length
+                         (78 hacia develop, 3 hacia main, 1 hacia otra rama)
+    99 endpoints REST .. cd backend && python -c "from app.main import app; s=app.openapi();
+                         print(sum(m in ('get','post','put','patch','delete') for v in s['paths'].values() for m in v))"
+                         (operaciones de OpenAPI, 75 rutas; incluye /api/v1/salud y la carta pública de EXT-01)
+    21 tablas .......... cd backend && python -c "import app.main; from app.database import Base; print(len(Base.metadata.tables))"
+    Pruebas backend .... cd backend && pytest --cov -q   (3.051 pruebas, 98,51 % de cobertura)
+    Pruebas frontend ... cd frontend && npm run test:coverage   (1.932 pruebas, 91,14 % de sentencias)
+    40 cambios SDD ..... ls -d openspec/changes/*/ | grep -v archive | wc -l  (31)  +  ls openspec/changes/archive | wc -l  (9)
+    64 HU .............. SPRINT-0/S0-11-informe-sprint-0.md («64, agrupadas en 25 épicas»)
+    13 contratos ....... grep -c "importlinter.contracts" backend/pyproject.toml   (sección 05)
+
+  Sección 08 · Estimado contra concretado
+    14.738 / 30.655 LDC, +108 %, frontend 8.622 → 24.053 (+179 %), backend 6.115 → 6.602 (+8 %),
+    407,68 PFA, 72,4 % explicado (3.925 esqueleto + 7.603 alcance extra), cloc 2.12 sobre 86bb44f,
+    fecha de medición 17/11 ... SPRINT-4/C-01-parte1-metricas-ldc.md (secciones 1, 4, 5 y 7) y
+                                frontend/public/Informe-final-ISFPP-G3.pdf («Métricas de líneas de código»)
+    Barras: ancho = LDC / 24.053 (el mayor valor).
+    Fechas planificadas ......... git show e9a07c3:SPRINT-0/Plan-de-trabajo-Sprint.md (24/09, sección «Roadmap»):
+                                  S2 22/10–28/10, S3 29/10–04/11, S4 05/11–11/11, Cierre 12/11–15/11 (4 días)
+    Fechas reales ............... SPRINT-0/Plan-de-trabajo-Sprint.md actual (S3 31/10–06/11, S4 07/11–13/11,
+                                  Cierre 14/11–15/11) e informes de sprint
+    Cumplimiento por sprint ..... S0-11 (30 de 31 tareas al 07/10; S0-10 el 09/10), S1-11 (13 de 16; 3 el 22/10),
+                                  S2-03 (21 de 44 HU al 28/10, 31 al 30/10), S3-02 (25 de 26 HU),
+                                  S4-07 (13 de 13 cards, cuatro integrantes). Informes S1 a S4:
+                                  git show 13edad5:SPRINT-<n>/<informe>.md (rama feature/C-01-documentos-drive)
+
+  Sección 09 · Riesgos materializados
+    Estado, causa y respuesta ... frontend/public/Informe-final-ISFPP-G3.pdf, «Retrospectiva de riesgos»
+                                  (pdftotext -layout; R01, R03, R04, R05, R07, R09 y R16, y la tabla
+                                  «Evaluación de las medidas de mitigación y contingencia»)
+    Nombres, 23 riesgos y línea de corte (R01 a R07 en gestión activa) ... SPRINT-0/S0-10-riesgos.md
+    R05 y R16 figuran como «no materializado»: el informe dice que no ocurrió la consecuencia más grave
+    (R05) y que el riesgo no se considera materializado (R16). R04: «se materializó parcialmente».
+    R09: «efectivamente ocurrió, pero su impacto fue menor».
+
+  Otras fuentes: material-catedra/propuesta-ISFPP-2026.pdf (58 funcionalidades, 6 reportes), AGENTS.md
+  (módulos y responsables), SPRINT-0/Plan-de-trabajo-Sprint.md (fechas, docentes, alcance por módulo),
+  SPRINT-0/S0-05-arquitectura.md (D-xx), openspec/changes/HU-TR-01/proposal.md y
+  backend/app/shared/permisos.py (roles), informes de sprint S1-11, S2-03, S3-02 y S4-07
+  (rama feature/C-01-documentos-drive), frontend/package.json y backend/requirements.txt (versiones).
+  Scrum Master: confirmado por Franco Martín Soler (28/11/2026). El plan (S0-01, sección 4) decía que
+  todo el equipo cumplía ese rol; en la práctica lo ejerció él, además de desarrollar (dueño de M1).
+-->
+
+    <style>
+      /* Identidad institucional UNPSJB (Manual de Identidad Institucional):
+         azul oficial RGB 0-73-146 y amarillo-anaranjado RGB 255-153-0.
+         La tipografía institucional es AvantGarde Bk BT; Poppins es la
+         equivalente geométrica disponible como fuente libre. */
+      :root {
+        color-scheme: light;
+
+        --azul: #004992;
+        --azul-osc: #003368;
+        --azul-claro: #3a7ec0;
+        --ambar: #ff9900;
+        --ambar-osc: #b36b00;
+
+        --tinta: #14202e;
+        --tinta-suave: #47586b;
+        --gris: #6b7d8f;
+        --linea: #ccd7e4;
+        --papel: #ffffff;
+        --banda: #eef2f7;
+        --fondo: #d5dee8;
+        --sobre-azul: #dbe7f4;
+
+        --tipo: 'Poppins', 'Century Gothic', 'Avant Garde', 'Helvetica Neue', Arial, sans-serif;
+      }
+
+      * {
+        box-sizing: border-box;
+      }
+
+      html {
+        -webkit-text-size-adjust: 100%;
+      }
+
+      body {
+        background: var(--fondo);
+        color: var(--tinta);
+        font-family: var(--tipo);
+        font-size: 15px;
+        font-weight: 300;
+        line-height: 1.6;
+        margin: 0;
+        padding: clamp(0px, 3vw, 40px) 0;
+        -webkit-font-smoothing: antialiased;
+      }
+
+      .infografia {
+        width: 100%;
+        max-width: 760px;
+        margin: 0 auto;
+        background: var(--papel);
+        border: 1px solid var(--linea);
+        overflow: hidden;
+      }
+
+      .banda {
+        padding: clamp(1.75rem, 5vw, 2.75rem) clamp(1rem, 5vw, 2.5rem);
+        border-bottom: 1px solid var(--linea);
+        background: var(--papel);
+      }
+      .banda.alt {
+        background: var(--banda);
+      }
+
+      .ico {
+        width: 22px;
+        height: 22px;
+        flex: none;
+      }
+
+      /* ---------- Membrete institucional ---------- */
+      /* El símbolo va sobre fondo blanco, como pide el Manual (sección 5), sin alterar
+         sus colores ni sus proporciones; el margen transparente del PNG es su área libre. */
+      .membrete {
+        background: var(--papel);
+        padding: clamp(1.25rem, 4vw, 1.75rem) clamp(1rem, 5vw, 2.5rem);
+        border-bottom: 4px solid var(--ambar);
+      }
+      .membrete img {
+        display: block;
+        width: 100%;
+        max-width: 430px;
+        height: auto;
+      }
+
+      /* ---------- Portada ---------- */
+      .portada {
+        background: var(--azul);
+        color: #fff;
+        padding: clamp(2rem, 6vw, 3.25rem) clamp(1.25rem, 5vw, 2.5rem);
+      }
+      .portada .kicker {
+        font-size: 0.7rem;
+        font-weight: 500;
+        letter-spacing: 0.18em;
+        text-transform: uppercase;
+        color: var(--ambar);
+      }
+      .portada h1 {
+        font-size: clamp(1.8rem, 6.4vw, 2.7rem);
+        font-weight: 600;
+        letter-spacing: -0.015em;
+        line-height: 1.12;
+        margin: 0.9rem 0 0;
+        text-wrap: balance;
+        color: #fff;
+      }
+      .portada h1 .nombre {
+        display: block;
+        color: var(--ambar);
+      }
+      .portada .sub {
+        margin: 0.9rem 0 0;
+        font-size: 1rem;
+        font-weight: 300;
+        max-width: 46ch;
+        color: #dbe7f4;
+      }
+      .portada-meta {
+        margin-top: 1.6rem;
+        padding-top: 1.1rem;
+        border-top: 1px solid rgba(255, 255, 255, 0.25);
+        display: flex;
+        flex-wrap: wrap;
+        gap: 0.45rem 1.4rem;
+        font-size: 0.7rem;
+        font-weight: 600;
+        letter-spacing: 0.1em;
+        text-transform: uppercase;
+        color: var(--sobre-azul);
+      }
+
+      /* ---------- Encabezados de sección ---------- */
+      .num {
+        font-size: 0.7rem;
+        font-weight: 600;
+        letter-spacing: 0.16em;
+        text-transform: uppercase;
+        color: var(--ambar-osc);
+        display: flex;
+        align-items: center;
+        gap: 0.7rem;
+        margin-bottom: 0.7rem;
+      }
+      .num::after {
+        content: '';
+        flex: 1;
+        height: 2px;
+        background: var(--ambar);
+        opacity: 0.45;
+      }
+
+      h1,
+      h2,
+      h3 {
+        margin: 0;
+        line-height: 1.14;
+        text-wrap: balance;
+      }
+      h2 {
+        font-size: clamp(1.45rem, 5vw, 1.95rem);
+        font-weight: 600;
+        letter-spacing: -0.015em;
+        color: var(--azul);
+      }
+      h3 {
+        font-size: 1rem;
+        font-weight: 600;
+        color: var(--tinta);
+      }
+
+      p {
+        margin: 0;
+      }
+      .bajada {
+        margin-top: 0.6rem;
+        font-size: 0.97rem;
+        color: var(--tinta-suave);
+        max-width: 58ch;
+      }
+      .pie {
+        margin-top: 1.2rem;
+        font-size: 0.8rem;
+        color: var(--gris);
+        max-width: 64ch;
+      }
+      strong {
+        font-weight: 600;
+        color: var(--tinta);
+      }
+      code {
+        font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+        font-size: 0.86em;
+        color: var(--azul-osc);
+      }
+
+      /* ---------- 01 · El problema ---------- */
+      .filas {
+        margin-top: 1.3rem;
+      }
+      .fila {
+        display: grid;
+        grid-template-columns: 118px 1fr;
+        gap: 0.9rem;
+        align-items: start;
+        padding: 0.85rem 0;
+        border-top: 1px solid var(--linea);
+      }
+      .fila:first-child {
+        border-top: 0;
+        padding-top: 0;
+      }
+      .fila .quien {
+        font-size: 0.68rem;
+        font-weight: 600;
+        letter-spacing: 0.12em;
+        text-transform: uppercase;
+        color: var(--azul);
+        padding-top: 0.2rem;
+      }
+      .fila p {
+        font-size: 0.93rem;
+        color: var(--tinta-suave);
+      }
+      .destacado {
+        margin-top: 1.3rem;
+        padding: 0.9rem 1rem;
+        border-left: 3px solid var(--ambar);
+        background: var(--papel);
+        font-size: 0.95rem;
+        color: var(--tinta);
+      }
+      .banda.alt .destacado {
+        background: var(--papel);
+      }
+
+      /* ---------- 02 · El circuito ---------- */
+      .cadena {
+        margin-top: 1.5rem;
+      }
+      .etapa {
+        display: grid;
+        grid-template-columns: 44px 1fr;
+        gap: 1rem;
+        position: relative;
+        padding-bottom: 1.35rem;
+      }
+      .etapa:last-child {
+        padding-bottom: 0;
+      }
+      .etapa:not(:last-child)::before {
+        content: '';
+        position: absolute;
+        left: 21px;
+        top: 44px;
+        bottom: 4px;
+        width: 2px;
+        background: var(--azul);
+        opacity: 0.3;
+      }
+      .badge {
+        width: 44px;
+        height: 44px;
+        border-radius: 50%;
+        background: var(--azul);
+        color: #fff;
+        display: grid;
+        place-items: center;
+        font-size: 1.15rem;
+        font-weight: 600;
+        position: relative;
+        z-index: 1;
+      }
+      .etapa-cuerpo {
+        padding-top: 0.2rem;
+        min-width: 0;
+      }
+      .etapa .actor {
+        font-size: 0.66rem;
+        font-weight: 600;
+        letter-spacing: 0.14em;
+        text-transform: uppercase;
+        color: var(--ambar-osc);
+        margin-bottom: 0.2rem;
+      }
+      .etapa p {
+        font-size: 0.92rem;
+        color: var(--tinta-suave);
+        margin-top: 0.25rem;
+        max-width: 54ch;
+      }
+
+      /* ---------- 03 · Módulos ---------- */
+      .modulos {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 1px;
+        margin-top: 1.4rem;
+        background: var(--linea);
+        border: 1px solid var(--linea);
+      }
+      .modulo {
+        background: var(--papel);
+        padding: 1rem 1.05rem;
+        display: grid;
+        grid-template-columns: 40px 1fr;
+        gap: 0.8rem;
+        align-items: start;
+      }
+      .banda.alt .modulo {
+        background: var(--banda);
+      }
+      .modulo .icono {
+        width: 40px;
+        height: 40px;
+        border-radius: 10px;
+        display: grid;
+        place-items: center;
+        background: var(--papel);
+        color: var(--azul);
+        box-shadow: inset 0 0 0 1px var(--linea);
+      }
+      .modulo .cod {
+        font-size: 0.66rem;
+        font-weight: 600;
+        letter-spacing: 0.12em;
+        color: var(--ambar-osc);
+      }
+      .modulo b {
+        display: block;
+        font-size: 0.98rem;
+        font-weight: 600;
+        color: var(--azul);
+        line-height: 1.25;
+      }
+      .modulo .resp {
+        display: block;
+        margin-top: 0.15rem;
+        font-size: 0.86rem;
+        font-weight: 600;
+        color: var(--tinta);
+      }
+      .modulo p {
+        margin-top: 0.3rem;
+        font-size: 0.82rem;
+        color: var(--tinta-suave);
+      }
+
+      /* ---------- 04 · Roles ---------- */
+      .roles {
+        display: flex;
+        flex-direction: column;
+        margin-top: 1.4rem;
+      }
+      .rol {
+        display: grid;
+        grid-template-columns: 40px 1fr;
+        gap: 0.9rem;
+        padding: 1rem 0;
+        border-top: 1px solid var(--linea);
+      }
+      .rol:first-child {
+        border-top: 0;
+        padding-top: 0;
+      }
+      .rol .icono {
+        width: 40px;
+        height: 40px;
+        border-radius: 50%;
+        display: grid;
+        place-items: center;
+        background: var(--azul);
+        color: var(--ambar);
+      }
+      .rol b {
+        font-weight: 600;
+        font-size: 1.05rem;
+        color: var(--azul);
+        display: flex;
+        flex-wrap: wrap;
+        align-items: baseline;
+        gap: 0.2rem 0.6rem;
+      }
+      .rol b span {
+        font-size: 0.64rem;
+        font-weight: 600;
+        letter-spacing: 0.14em;
+        color: var(--ambar-osc);
+      }
+      .rol p {
+        margin-top: 0.2rem;
+        font-size: 0.92rem;
+        color: var(--tinta-suave);
+        max-width: 58ch;
+      }
+
+      /* ---------- 05 · Reglas ---------- */
+      .reglas {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(205px, 1fr));
+        gap: 1px;
+        margin-top: 1.4rem;
+        background: var(--linea);
+        border: 1px solid var(--linea);
+      }
+      .regla {
+        background: var(--papel);
+        padding: 0.9rem 1rem;
+        display: flex;
+        flex-direction: column;
+        gap: 0.22rem;
+      }
+      .banda.alt .regla {
+        background: var(--banda);
+      }
+      .regla .cod {
+        font-size: 0.64rem;
+        font-weight: 600;
+        letter-spacing: 0.1em;
+        color: var(--ambar-osc);
+      }
+      .regla b {
+        font-weight: 600;
+        font-size: 0.94rem;
+        color: var(--azul);
+        line-height: 1.3;
+      }
+      .regla p {
+        font-size: 0.84rem;
+        color: var(--tinta-suave);
+      }
+
+      /* ---------- 06 · Técnica ---------- */
+      .flujo {
+        margin-top: 1.4rem;
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 0.35rem;
+        font-size: 0.8rem;
+        font-weight: 600;
+      }
+      .flujo span {
+        padding: 0.3rem 0.65rem;
+        border-radius: 999px;
+        background: var(--azul);
+        color: #fff;
+      }
+      .flujo span.extremo {
+        background: transparent;
+        color: var(--tinta-suave);
+        box-shadow: inset 0 0 0 1px var(--linea);
+      }
+      .flujo i {
+        font-style: normal;
+        color: var(--ambar-osc);
+        font-weight: 600;
+      }
+
+      .capas {
+        margin-top: 1rem;
+        border: 1px solid var(--linea);
+      }
+      .capa {
+        display: grid;
+        grid-template-columns: 118px 1fr;
+        gap: 0.9rem;
+        padding: 0.65rem 0.95rem;
+        border-bottom: 1px solid var(--linea);
+        align-items: baseline;
+        background: var(--papel);
+      }
+      .banda.alt .capa {
+        background: var(--banda);
+      }
+      .capa:last-child {
+        border-bottom: 0;
+      }
+      .capa b {
+        font-weight: 600;
+        font-size: 0.88rem;
+        color: var(--azul);
+      }
+      .capa span {
+        font-size: 0.86rem;
+        color: var(--tinta-suave);
+      }
+
+      .grupo {
+        margin-top: 1.3rem;
+      }
+      .grupo-tit {
+        font-size: 0.66rem;
+        font-weight: 600;
+        letter-spacing: 0.14em;
+        text-transform: uppercase;
+        color: var(--gris);
+        margin-bottom: 0.55rem;
+      }
+      .chips {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 0.35rem;
+      }
+      .chip {
+        font-size: 0.78rem;
+        padding: 0.26rem 0.6rem;
+        border: 1px solid var(--linea);
+        border-radius: 6px;
+        background: var(--papel);
+        color: var(--tinta-suave);
+        white-space: nowrap;
+      }
+      .banda.alt .chip {
+        background: var(--banda);
+      }
+      .chip b {
+        color: var(--azul);
+        font-weight: 600;
+      }
+
+      /* ---------- 07 · Cifras ---------- */
+      .cifras {
+        display: grid;
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        gap: 1px;
+        margin-top: 1.4rem;
+        background: var(--linea);
+        border: 1px solid var(--linea);
+      }
+      .cifra {
+        background: var(--papel);
+        padding: 1rem 0.9rem;
+        display: flex;
+        flex-direction: column;
+        gap: 0.25rem;
+        min-width: 0;
+      }
+      .banda.alt .cifra {
+        background: var(--banda);
+      }
+      .cifra b {
+        font-weight: 700;
+        font-size: clamp(1.6rem, 6.4vw, 2.2rem);
+        line-height: 1;
+        font-variant-numeric: lining-nums tabular-nums;
+        color: var(--ambar-osc);
+      }
+      .cifra span {
+        font-size: 0.64rem;
+        font-weight: 600;
+        letter-spacing: 0.1em;
+        text-transform: uppercase;
+        color: var(--gris);
+      }
+      .cifra small {
+        font-size: 0.76rem;
+        color: var(--tinta-suave);
+        line-height: 1.35;
+      }
+
+      .comparativa {
+        margin-top: 1.4rem;
+        border: 1px solid var(--linea);
+      }
+      .comparativa .fila-c {
+        display: grid;
+        grid-template-columns: 1.3fr 1fr 1fr 0.9fr;
+        gap: 0.5rem;
+        padding: 0.6rem 0.95rem;
+        border-bottom: 1px solid var(--linea);
+        font-size: 0.86rem;
+        color: var(--tinta-suave);
+        font-variant-numeric: tabular-nums;
+      }
+      .comparativa .fila-c:last-child {
+        border-bottom: 0;
+        font-weight: 600;
+        color: var(--tinta);
+      }
+      .comparativa .cab {
+        font-size: 0.64rem;
+        font-weight: 600;
+        letter-spacing: 0.1em;
+        text-transform: uppercase;
+        color: var(--gris);
+      }
+      .comparativa .der {
+        text-align: right;
+      }
+      .comparativa .var {
+        text-align: right;
+        color: var(--ambar-osc);
+        font-weight: 600;
+      }
+
+      /* ---------- 08 · Gestión ---------- */
+      .sprints {
+        display: grid;
+        grid-template-columns: repeat(6, minmax(0, 1fr));
+        gap: 1px;
+        margin-top: 1.4rem;
+        background: var(--linea);
+        border: 1px solid var(--linea);
+      }
+      .sprint {
+        background: var(--papel);
+        padding: 0.75rem 0.65rem;
+        display: flex;
+        flex-direction: column;
+        gap: 0.2rem;
+        border-top: 3px solid var(--ambar);
+      }
+      .sprint.cierre-s {
+        border-top-color: var(--azul);
+      }
+      .banda.alt .sprint {
+        background: var(--banda);
+      }
+      .sprint b {
+        font-weight: 600;
+        font-size: 0.88rem;
+        color: var(--azul);
+      }
+      .sprint .fecha {
+        font-size: 0.74rem;
+        font-weight: 600;
+        color: var(--tinta);
+        font-variant-numeric: tabular-nums;
+      }
+      .sprint span {
+        font-size: 0.62rem;
+        font-weight: 600;
+        letter-spacing: 0.08em;
+        text-transform: uppercase;
+        color: var(--gris);
+        line-height: 1.35;
+      }
+
+      .practicas {
+        display: grid;
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        gap: 1px;
+        margin-top: 1.2rem;
+        background: var(--linea);
+        border: 1px solid var(--linea);
+      }
+      .practica {
+        background: var(--papel);
+        padding: 0.95rem 1rem;
+      }
+      .banda.alt .practica {
+        background: var(--banda);
+      }
+      .practica .cod {
+        font-size: 0.64rem;
+        font-weight: 600;
+        letter-spacing: 0.1em;
+        color: var(--ambar-osc);
+      }
+      .practica b {
+        display: block;
+        margin-top: 0.15rem;
+        font-size: 0.95rem;
+        color: var(--azul);
+      }
+      .practica p {
+        margin-top: 0.3rem;
+        font-size: 0.84rem;
+        color: var(--tinta-suave);
+      }
+
+      /* ---------- Cierre ---------- */
+      .cierre {
+        background: var(--azul);
+        color: #fff;
+        padding: clamp(1.75rem, 5vw, 2.5rem) clamp(1rem, 5vw, 2.5rem);
+        display: flex;
+        flex-direction: column;
+        gap: 1rem;
+      }
+      .cierre .num {
+        color: var(--ambar);
+      }
+      .cierre .num::after {
+        background: var(--ambar);
+        opacity: 0.3;
+      }
+      .cierre h2 {
+        color: #fff;
+      }
+      .cierre p {
+        color: var(--sobre-azul);
+        font-size: 0.95rem;
+      }
+      .cierre-grid {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 1.25rem 1.75rem;
+        align-items: center;
+      }
+      .qrs {
+        display: flex;
+        flex-wrap: wrap;
+        justify-content: center;
+        gap: 1.25rem;
+        flex: none;
+      }
+      .qr .qr-titulo {
+        display: block;
+        margin-top: 0.55rem;
+        font-size: 0.8rem;
+        font-weight: 600;
+        letter-spacing: 0.08em;
+        text-transform: uppercase;
+        color: var(--ambar);
+      }
+      .qr {
+        width: 168px;
+        flex: none;
+        text-align: center;
+      }
+      .qr .marco {
+        width: 168px;
+        height: 168px;
+        border-radius: 14px;
+        background: var(--papel);
+        display: grid;
+        place-items: center;
+        padding: 8px;
+      }
+      .qr .marco.pendiente {
+        background: transparent;
+        border: 2px dashed rgba(255, 255, 255, 0.6);
+        color: #fff;
+        font-size: 0.76rem;
+        font-weight: 600;
+        line-height: 1.35;
+        padding: 1rem;
+      }
+      .qr .ruta {
+        display: block;
+        overflow-wrap: break-word;
+        margin-top: 0.15rem;
+        font-size: 0.76rem;
+        font-weight: 600;
+        color: #fff;
+      }
+      .cierre-texto {
+        flex: 1 1 260px;
+        display: flex;
+        flex-direction: column;
+        gap: 0.6rem;
+        min-width: 0;
+      }
+      .cierre .equipo {
+        font-size: 0.8rem;
+        color: var(--sobre-azul);
+        line-height: 1.9;
+        padding-top: 0.9rem;
+        border-top: 1px solid rgba(255, 255, 255, 0.25);
+      }
+      .cierre .equipo strong {
+        color: #fff;
+        font-weight: 600;
+      }
+
+      /* ---------- 08 · Estimado contra concretado ---------- */
+      .cifras.c4 {
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+      }
+      .barras {
+        margin-top: 1.2rem;
+        display: flex;
+        flex-direction: column;
+        gap: 1rem;
+      }
+      .barra-tit {
+        font-size: 0.86rem;
+        font-weight: 600;
+        color: var(--azul);
+        margin-bottom: 0.35rem;
+      }
+      .barra-tit .var {
+        margin-left: 0.4rem;
+        color: var(--ambar-osc);
+      }
+      .barra-fila {
+        display: grid;
+        grid-template-columns: 78px 1fr 64px;
+        gap: 0.6rem;
+        align-items: center;
+        font-size: 0.8rem;
+        color: var(--tinta-suave);
+        font-variant-numeric: tabular-nums;
+      }
+      .barra-fila + .barra-fila {
+        margin-top: 0.3rem;
+      }
+      .barra-pista {
+        height: 14px;
+        background: var(--banda);
+        border-radius: 3px;
+        overflow: hidden;
+      }
+      .banda.alt .barra-pista {
+        background: var(--papel);
+      }
+      .barra {
+        display: block;
+        height: 100%;
+        border-radius: 3px;
+      }
+      .barra.est {
+        background: var(--azul-claro);
+        opacity: 0.55;
+      }
+      .barra.real {
+        background: var(--azul);
+      }
+      .barra-val {
+        text-align: right;
+        font-weight: 500;
+        color: var(--tinta);
+      }
+      .sub-tit {
+        margin-top: 1.6rem;
+      }
+      .plan-real {
+        border: 1px solid var(--linea);
+      }
+      .pr-fila {
+        display: grid;
+        grid-template-columns: 76px 0.9fr 1.1fr 1.7fr;
+        gap: 0.6rem;
+        padding: 0.6rem 0.95rem;
+        border-bottom: 1px solid var(--linea);
+        font-size: 0.84rem;
+        color: var(--tinta-suave);
+        align-items: baseline;
+        font-variant-numeric: tabular-nums;
+      }
+      .pr-fila:last-child {
+        border-bottom: 0;
+      }
+      .pr-fila b {
+        font-weight: 600;
+        color: var(--azul);
+      }
+      .pr-cab {
+        font-size: 0.64rem;
+        font-weight: 600;
+        letter-spacing: 0.1em;
+        text-transform: uppercase;
+        color: var(--gris);
+      }
+      .pr-real {
+        color: var(--tinta);
+        font-weight: 500;
+      }
+      .pr-real em {
+        font-style: normal;
+        font-size: 0.7rem;
+        font-weight: 600;
+        color: var(--ambar-osc);
+        white-space: nowrap;
+      }
+      .pr-fila.desfase {
+        box-shadow: inset 3px 0 0 var(--ambar);
+      }
+
+      /* ---------- 09 · Riesgos ---------- */
+      .reglas.riesgos {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
+      .riesgos .regla:last-child:nth-child(odd) {
+        grid-column: 1 / -1;
+      }
+      .riesgos .cod {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 0.4rem;
+      }
+      .estado {
+        font-size: 0.6rem;
+        font-weight: 600;
+        letter-spacing: 0.08em;
+        text-transform: uppercase;
+        padding: 0.12rem 0.45rem;
+        border-radius: 999px;
+      }
+      .estado.si {
+        background: #fff1db;
+        color: #7a4900;
+        box-shadow: inset 0 0 0 1px #ffcc80;
+      }
+      .estado.parcial {
+        background: #fff8ec;
+        color: #7a4900;
+        box-shadow: inset 0 0 0 1px #ffe0b2;
+      }
+      .estado.no {
+        background: #e3edf8;
+        color: var(--azul-osc);
+        box-shadow: inset 0 0 0 1px #b9cde4;
+      }
+      .regla p.resp {
+        margin-top: 0.2rem;
+        padding-top: 0.35rem;
+        border-top: 1px dashed var(--linea);
+      }
+
+      /* ---------- Pantallas angostas ---------- */
+      @media (max-width: 600px) {
+        .sprints {
+          grid-template-columns: repeat(3, minmax(0, 1fr));
+        }
+        .practicas {
+          grid-template-columns: 1fr;
+        }
+      }
+      @media (max-width: 520px) {
+        .modulos {
+          grid-template-columns: 1fr;
+        }
+        .cifras {
+          grid-template-columns: repeat(2, minmax(0, 1fr));
+        }
+        .cifras.c4 {
+          grid-template-columns: repeat(2, minmax(0, 1fr));
+        }
+        .reglas.riesgos {
+          grid-template-columns: 1fr;
+        }
+        .cifra:last-child:nth-child(odd) {
+          grid-column: 1 / -1;
+        }
+        .pr-fila {
+          grid-template-columns: 1fr 1fr;
+          gap: 0.15rem 0.6rem;
+          padding: 0.6rem 0.75rem;
+        }
+        .pr-fila b,
+        .pr-cumple {
+          grid-column: 1 / -1;
+        }
+        .pr-cab {
+          display: none;
+        }
+        .pr-plan::before {
+          content: 'Plan ';
+          color: var(--gris);
+        }
+        .pr-real::before {
+          content: 'Real ';
+          color: var(--gris);
+          font-weight: 400;
+        }
+        .barra-fila {
+          grid-template-columns: 64px 1fr 52px;
+        }
+        .fila,
+        .capa {
+          grid-template-columns: 1fr;
+          gap: 0.25rem;
+        }
+        .comparativa .fila-c {
+          grid-template-columns: 1fr 1fr 1fr 0.8fr;
+          padding: 0.55rem 0.7rem;
+          font-size: 0.8rem;
+        }
+        .cierre-grid {
+          justify-content: center;
+        }
+      }
+      @media (max-width: 380px) {
+        .sprints {
+          grid-template-columns: repeat(2, minmax(0, 1fr));
+        }
+      }
+
+      /* ---------- Impresión ---------- */
+      @page {
+        size: A4;
+        margin: 12mm;
+      }
+      @media print {
+        html,
+        body {
+          background: #fff;
+          padding: 0;
+        }
+        html {
+          font-size: 13px;
+        }
+        body {
+          font-size: 12.5px;
+        }
+        .infografia {
+          border: 0;
+          max-width: none;
+        }
+        * {
+          -webkit-print-color-adjust: exact;
+          print-color-adjust: exact;
+        }
+        /* Cada sección entra entera en una página; si no entra, se corta entre bloques. */
+        .banda,
+        .cierre {
+          break-inside: avoid;
+        }
+        .banda {
+          padding-top: 1.4rem;
+          padding-bottom: 1.4rem;
+        }
+        .num,
+        h2,
+        .bajada {
+          break-after: avoid;
+        }
+        .etapa,
+        .modulo,
+        .rol,
+        .regla,
+        .cifra,
+        .sprint,
+        .practica,
+        .fila,
+        .capa,
+        .comparativa,
+        .barras,
+        .plan-real,
+        .pr-fila,
+        .flujo,
+        .destacado,
+        .cierre-grid,
+        .grupo {
+          break-inside: avoid;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <!-- Íconos: los íconos lucide-react que usa el menú del sistema. -->
+    <svg width="0" height="0" style="position: absolute" aria-hidden="true">
+      <defs>
+        <symbol
+          id="i-carta"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="1.75"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+        >
+          <path d="m16 2-2.3 2.3a3 3 0 0 0 0 4.2l1.8 1.8a3 3 0 0 0 4.2 0L22 8" />
+          <path d="M15 15 3.3 3.3a4.2 4.2 0 0 0 0 6l7.3 7.3c.7.7 2 .7 2.8 0L15 15Zm0 0 7 7" />
+          <path d="m2.1 21.8 6.4-6.3" />
+          <path d="m19 5-7 7" />
+        </symbol>
+        <symbol
+          id="i-menus"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="1.75"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+        >
+          <path d="M12 5v16" />
+          <path
+            d="M20.001 19A2 2 0 0022 17V5a2 2 0 00-1.999-2L16 3.002A5 5 0 0012 5a5 5 0 00-4-2H4a2 2 0 00-2 2v12a2 2 0 001.999 2H8a5 5 0 014 2 5 5 0 014-2z"
+          />
+        </symbol>
+        <symbol
+          id="i-salon"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="1.75"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+        >
+          <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" />
+          <path d="M16 3.128a4 4 0 0 1 0 7.744" />
+          <path d="M22 21v-2a4 4 0 0 0-3-3.87" />
+          <circle cx="9" cy="7" r="4" />
+        </symbol>
+        <symbol
+          id="i-atencion"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="1.75"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+        >
+          <rect width="8" height="4" x="8" y="2" rx="1" ry="1" />
+          <path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2" />
+          <path d="M12 11h4" />
+          <path d="M12 16h4" />
+          <path d="M8 11h.01" />
+          <path d="M8 16h.01" />
+        </symbol>
+        <symbol
+          id="i-reservas"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="1.75"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+        >
+          <path d="M8 2v3" />
+          <path d="M16 2v3" />
+          <rect x="3" y="3" width="18" height="18" rx="2" />
+          <path d="M3 9h18" />
+          <path d="M8 13h.01" />
+          <path d="M12 13h.01" />
+          <path d="M16 13h.01" />
+          <path d="M8 17h.01" />
+          <path d="M12 17h.01" />
+          <path d="M16 17h.01" />
+        </symbol>
+        <symbol
+          id="i-pagos"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="1.75"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+        >
+          <rect width="20" height="14" x="2" y="5" rx="2" />
+          <line x1="2" x2="22" y1="10" y2="10" />
+          <path d="M6 14h2" />
+        </symbol>
+        <symbol
+          id="i-encargado"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="1.75"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+        >
+          <path d="M10 15H6a4 4 0 0 0-4 4v2" />
+          <path d="m14.305 16.53.923-.382" />
+          <path d="m15.228 13.852-.923-.383" />
+          <path d="m16.852 12.228-.383-.923" />
+          <path d="m16.852 17.772-.383.924" />
+          <path d="m19.148 12.228.383-.923" />
+          <path d="m19.53 18.696-.382-.924" />
+          <path d="m20.772 13.852.924-.383" />
+          <path d="m20.772 16.148.924.383" />
+          <circle cx="18" cy="15" r="3" />
+          <circle cx="9" cy="7" r="4" />
+        </symbol>
+        <symbol
+          id="i-mozo"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="1.75"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+        >
+          <path d="M3 20a1 1 0 0 1-1-1v-1a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v1a1 1 0 0 1-1 1Z" />
+          <path d="M20 16a8 8 0 1 0-16 0" />
+          <path d="M12 4v4" />
+          <path d="M10 4h4" />
+        </symbol>
+        <symbol
+          id="i-chef"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="1.75"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+        >
+          <path
+            d="M17 21a1 1 0 0 0 1-1v-5.35c0-.457.316-.844.727-1.041a4 4 0 0 0-2.134-7.589 5 5 0 0 0-9.186 0 4 4 0 0 0-2.134 7.588c.411.198.727.585.727 1.041V20a1 1 0 0 0 1 1Z"
+          />
+          <path d="M6 17h12" />
+        </symbol>
+      </defs>
+    </svg>
+
+    <main class="infografia">
+      <!-- ===== Portada ===== -->
+      <!-- Símbolo UNPSJB: docs/identidad/logo-unpsjb.png del sistema de reporte académico, reducido a 860 px de ancho (2x de 430 px). -->
+      <header class="membrete">
+        <img
+          src="data:image/png;base64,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"
+          alt="Universidad Nacional de la Patagonia San Juan Bosco"
+          width="430"
+          height="103"
+        />
+      </header>
+
+      <section class="portada">
+        <div class="kicker">Facultad de Ingeniería · Sede Trelew</div>
+        <h1>Sistema de Gestión de Restaurante <span class="nombre">Fogón del Valle</span></h1>
+        <p class="sub">
+          De la reserva al cobro: carta, salón, comandas, cocina, reservas y pagos en una sola
+          aplicación web.
+        </p>
+        <div class="portada-meta">
+          <span>Ingeniería de Software III · UNPSJB</span>
+          <span>ISFPP 2026</span>
+          <span>Grupo 3</span>
+          <span>24/09 – 25/11/2026</span>
+        </div>
+      </section>
+
+      <!-- ===== 01 El problema ===== -->
+      <section class="banda alt">
+        <div class="num">01 · El problema</div>
+        <h2>Seis frentes que atender a la vez</h2>
+        <p class="bajada">
+          La consigna pide 58 funcionalidades en seis áreas, más al menos seis reportes.
+        </p>
+
+        <div class="filas">
+          <div class="fila">
+            <div class="quien">Carta</div>
+            <p>Platos, postres y bebidas, ordenados en secciones de la carta.</p>
+          </div>
+          <div class="fila">
+            <div class="quien">Menús</div>
+            <p>Menú ejecutivo, menú del día y promociones que se crean, modifican y finalizan.</p>
+          </div>
+          <div class="fila">
+            <div class="quien">Salón</div>
+            <p>Mesas, sectores y mozos.</p>
+          </div>
+          <div class="fila">
+            <div class="quien">Atención</div>
+            <p>Clientes y comandas: crear, modificar, entregar productos, cerrar y reabrir.</p>
+          </div>
+          <div class="fila">
+            <div class="quien">Reservas</div>
+            <p>
+              Reservas, cancelación anticipada o por ausencia, y comanda a partir de una reserva.
+            </p>
+          </div>
+          <div class="fila">
+            <div class="quien">Pagos</div>
+            <p>Factura, cobro de deuda, medios de pago y comprobante.</p>
+          </div>
+        </div>
+
+        <p class="destacado">
+          <strong>Todo pasa por la comanda.</strong> Las reservas terminan en una comanda y los
+          pagos parten de ella: si una parte falla, se traba el servicio completo.
+        </p>
+      </section>
+
+      <!-- ===== 02 El circuito ===== -->
+      <section class="banda">
+        <div class="num">02 · La solución</div>
+        <h2>Un circuito, de la reserva al reporte</h2>
+        <p class="bajada">Cada etapa deja los datos que necesita la siguiente.</p>
+
+        <div class="cadena">
+          <div class="etapa">
+            <div class="badge">1</div>
+            <div class="etapa-cuerpo">
+              <div class="actor">Mozo o encargado</div>
+              <h3>Reserva</h3>
+              <p>
+                Se registra con cliente, fecha y mesa. Si el cliente no llega, se cancela por
+                ausencia.
+              </p>
+            </div>
+          </div>
+          <div class="etapa">
+            <div class="badge">2</div>
+            <div class="etapa-cuerpo">
+              <div class="actor">Salón</div>
+              <h3>Mesa</h3>
+              <p>Cada mesa pertenece a un sector y está libre, ocupada o fuera de servicio.</p>
+            </div>
+          </div>
+          <div class="etapa">
+            <div class="badge">3</div>
+            <div class="etapa-cuerpo">
+              <div class="actor">Mozo</div>
+              <h3>Comanda</h3>
+              <p>
+                Se abre sobre la mesa, o desde la reserva del día, con su mozo asignado. La mesa
+                queda ocupada y la promoción vigente se aplica sola.
+              </p>
+            </div>
+          </div>
+          <div class="etapa">
+            <div class="badge">4</div>
+            <div class="etapa-cuerpo">
+              <div class="actor">Chef</div>
+              <h3>Cocina</h3>
+              <p>Marca por cantidad lo que está listo para servir.</p>
+            </div>
+          </div>
+          <div class="etapa">
+            <div class="badge">5</div>
+            <div class="etapa-cuerpo">
+              <div class="actor">Mozo</div>
+              <h3>Entrega</h3>
+              <p>
+                Registra las entregas por cantidad y distingue lo pendiente, lo listo y lo
+                entregado.
+              </p>
+            </div>
+          </div>
+          <div class="etapa">
+            <div class="badge">6</div>
+            <div class="etapa-cuerpo">
+              <div class="actor">Mozo</div>
+              <h3>Cierre</h3>
+              <p>La comanda se cierra, la mesa se libera y todo lo pedido queda entregado.</p>
+            </div>
+          </div>
+          <div class="etapa">
+            <div class="badge">7</div>
+            <div class="etapa-cuerpo">
+              <div class="actor">Mozo o encargado</div>
+              <h3>Factura y cobro</h3>
+              <p>
+                La factura copia los descuentos de la comanda. El primer cobro puede ser parcial; la
+                deuda se cobra después. Cada cobro tiene su comprobante en PDF.
+              </p>
+            </div>
+          </div>
+          <div class="etapa">
+            <div class="badge">8</div>
+            <div class="etapa-cuerpo">
+              <div class="actor">Encargado</div>
+              <h3>Reportes</h3>
+              <p>
+                Seis reportes, uno por módulo: productos más vendidos, impacto de promociones,
+                ventas por mozo, ticket promedio, ausentismo y recaudación.
+              </p>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ===== 03 Roles ===== -->
+      <section class="banda alt">
+        <div class="num">03 · Roles</div>
+        <h2>Tres roles, cada uno con su permiso</h2>
+        <p class="bajada">
+          Inicio de sesión con correo y contraseña. Cada pantalla y cada endpoint controla el
+          permiso del rol.
+        </p>
+
+        <div class="roles">
+          <div class="rol">
+            <div class="icono">
+              <svg class="ico" aria-hidden="true"><use href="#i-encargado" /></svg>
+            </div>
+            <div>
+              <b>Encargado <span>GESTIONA</span></b>
+              <p>
+                Tiene todos los permisos. Solo él da de alta, modifica y da de baja productos,
+                menús, promociones, mesas, sectores, mozos y chefs, y ve los reportes.
+              </p>
+            </div>
+          </div>
+          <div class="rol">
+            <div class="icono">
+              <svg class="ico" aria-hidden="true"><use href="#i-mozo" /></svg>
+            </div>
+            <div>
+              <b>Mozo <span>ATIENDE</span></b>
+              <p>
+                Opera cualquier comanda: la crea, registra entregas, la cierra, la reabre o la
+                anula. Gestiona clientes y reservas, factura y cobra.
+              </p>
+            </div>
+          </div>
+          <div class="rol">
+            <div class="icono">
+              <svg class="ico" aria-hidden="true"><use href="#i-chef" /></svg>
+            </div>
+            <div>
+              <b>Chef <span>PREPARA</span></b>
+              <p>
+                Ve las comandas y su detalle, y marca en cocina lo que está listo. Consulta la
+                carta, los menús y las reservas.
+              </p>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ===== 04 Reglas ===== -->
+      <section class="banda">
+        <div class="num">04 · Reglas del negocio</div>
+        <h2>Lo difícil no fue programarlo</h2>
+        <p class="bajada">
+          Fue acordar qué reglas tenía que respetar. Cada una tiene su HU, su spec y sus pruebas.
+        </p>
+
+        <div class="reglas">
+          <div class="regla">
+            <div class="cod">HU-M3-05</div>
+            <b>Mesa única por sector</b>
+            <p>El número no se repite dentro de un sector. Dos sectores pueden tener la mesa 1.</p>
+          </div>
+          <div class="regla">
+            <div class="cod">HU-M4-04</div>
+            <b>Una comanda abierta por mesa</b>
+            <p>Si la mesa ya tiene una comanda abierta, no se abre otra.</p>
+          </div>
+          <div class="regla">
+            <div class="cod">S4-04</div>
+            <b>Mozo obligatorio</b>
+            <p>Toda comanda nueva lleva un mozo habilitado.</p>
+          </div>
+          <div class="regla">
+            <div class="cod">S4-02</div>
+            <b>Promoción por día y hora</b>
+            <p>
+              Vale según sus fechas, el día de la semana y la franja horaria. Si califican varias,
+              gana el mayor descuento.
+            </p>
+          </div>
+          <div class="regla">
+            <div class="cod">HU-M2-09</div>
+            <b>Finalizar no reescribe</b>
+            <p>
+              Una promoción finalizada registra fecha y hora y conserva los importes históricos.
+            </p>
+          </div>
+          <div class="regla">
+            <div class="cod">HU-M4-12</div>
+            <b>Entregado implica listo</b>
+            <p>Lo entregado queda también listo, y lo listo nunca baja de lo entregado.</p>
+          </div>
+          <div class="regla">
+            <div class="cod">HU-M4-09</div>
+            <b>Cerrar libera la mesa</b>
+            <p>
+              La comanda pasa a cerrada, la mesa queda libre y todo lo pedido se da por entregado.
+            </p>
+          </div>
+          <div class="regla">
+            <div class="cod">HU-M4-10</div>
+            <b>Facturada no se reabre</b>
+            <p>
+              Solo se reabre una comanda cerrada, sin factura y si su mesa no tiene otra abierta.
+            </p>
+          </div>
+          <div class="regla">
+            <div class="cod">HU-M5-05</div>
+            <b>Ausencia con la hora cumplida</b>
+            <p>
+              Una reserva se cancela por ausencia solo cuando su horario ya llegó. Alimenta el
+              reporte de ausentismo.
+            </p>
+          </div>
+        </div>
+      </section>
+
+      <!-- ===== 05 Organización ===== -->
+      <section class="banda alt">
+        <div class="num">05 · Organización del grupo</div>
+        <h2>Seis módulos, seis responsables</h2>
+        <p class="bajada">
+          Cada integrante fue dueño de un módulo, de las historias de usuario a las pruebas.
+        </p>
+
+        <div class="modulos">
+          <div class="modulo">
+            <div class="icono">
+              <svg class="ico" aria-hidden="true"><use href="#i-carta" /></svg>
+            </div>
+            <div>
+              <span class="cod">M1</span><b>Productos y Carta</b
+              ><span class="resp">Franco Martín Soler · Scrum Master</span>
+              <p>Platos, postres, bebidas y secciones. 14 funcionalidades.</p>
+            </div>
+          </div>
+          <div class="modulo">
+            <div class="icono">
+              <svg class="ico" aria-hidden="true"><use href="#i-menus" /></svg>
+            </div>
+            <div>
+              <span class="cod">M2</span><b>Menús y Promociones</b
+              ><span class="resp">Joaquín Cardoso Díaz</span>
+              <p>Menú ejecutivo, menú del día y promociones. 9 funcionalidades.</p>
+            </div>
+          </div>
+          <div class="modulo">
+            <div class="icono">
+              <svg class="ico" aria-hidden="true"><use href="#i-salon" /></svg>
+            </div>
+            <div>
+              <span class="cod">M3</span><b>Salón y Mozos</b
+              ><span class="resp">Giuliano Giannoncelli</span>
+              <p>Mesas, sectores y mozos. 12 funcionalidades.</p>
+            </div>
+          </div>
+          <div class="modulo">
+            <div class="icono">
+              <svg class="ico" aria-hidden="true"><use href="#i-atencion" /></svg>
+            </div>
+            <div>
+              <span class="cod">M4</span><b>Atención al Público</b
+              ><span class="resp">Juan Ignacio Riquelme</span>
+              <p>Clientes y ciclo de la comanda. 10 funcionalidades.</p>
+            </div>
+          </div>
+          <div class="modulo">
+            <div class="icono">
+              <svg class="ico" aria-hidden="true"><use href="#i-reservas" /></svg>
+            </div>
+            <div>
+              <span class="cod">M5</span><b>Reservas</b><span class="resp">Federico Cabaña</span>
+              <p>Reservas, cancelaciones y comanda con reserva. 6 funcionalidades.</p>
+            </div>
+          </div>
+          <div class="modulo">
+            <div class="icono">
+              <svg class="ico" aria-hidden="true"><use href="#i-pagos" /></svg>
+            </div>
+            <div>
+              <span class="cod">M6</span><b>Pagos</b><span class="resp">Héctor Sánchez</span>
+              <p>Facturas, cobros, comprobantes y medios de pago. 7 funcionalidades.</p>
+            </div>
+          </div>
+        </div>
+
+        <p class="pie">
+          En el Sprint 3 se reasignaron 6 HU entre módulos para destrabar la comanda. En el Sprint 4
+          el equipo siguió con cuatro integrantes y repartió las tareas de M3 y M6.
+        </p>
+      </section>
+
+      <!-- ===== 06 Gestión ===== -->
+      <section class="banda">
+        <div class="num">06 · Dimensión gestión</div>
+        <h2>Scrum en cinco sprints y un cierre</h2>
+        <p class="bajada">
+          Dos sprints de dos semanas para planificar y diseñar; tres de una semana para implementar.
+        </p>
+
+        <div class="sprints">
+          <div class="sprint">
+            <b>Sprint 0</b><span class="fecha">24/09 – 07/10</span
+            ><span>Plan, HU, riesgos y arquitectura</span>
+          </div>
+          <div class="sprint">
+            <b>Sprint 1</b><span class="fecha">08/10 – 21/10</span
+            ><span>Puntos de función, estándares y CI</span>
+          </div>
+          <div class="sprint">
+            <b>Sprint 2</b><span class="fecha">22/10 – 30/10</span><span>Entidades base y ABM</span>
+          </div>
+          <div class="sprint">
+            <b>Sprint 3</b><span class="fecha">31/10 – 06/11</span
+            ><span>Flujos: comanda, reserva y pago</span>
+          </div>
+          <div class="sprint">
+            <b>Sprint 4</b><span class="fecha">07/11 – 13/11</span
+            ><span>Reportes e integración</span>
+          </div>
+          <div class="sprint cierre-s">
+            <b>Cierre</b><span class="fecha">14/11 – 15/11</span
+            ><span>Métricas, calidad y riesgos</span>
+          </div>
+        </div>
+
+        <div class="practicas">
+          <div class="practica">
+            <div class="cod">SDD · IA</div>
+            <b>Primero la spec</b>
+            <p>
+              Cada HU fue un cambio en OpenSpec: propuesta, spec, diseño y tareas. Una persona
+              revisó la spec antes de que un agente de IA escribiera el código. Las reglas para los
+              agentes viven en <code>AGENTS.md</code>.
+            </p>
+          </div>
+          <div class="practica">
+            <div class="cod">GITFLOW</div>
+            <b>Una rama por tarea</b>
+            <p>
+              <code>feature/&lt;ID&gt;</code> hacia <code>develop</code> y de ahí a
+              <code>main</code>. Cada pull request lo revisa y aprueba otro integrante.
+            </p>
+          </div>
+          <div class="practica">
+            <div class="cod">CI</div>
+            <b>Nada entra en rojo</b>
+            <p>
+              GitHub Actions corre Ruff, import-linter, pytest, ESLint, Prettier, TypeScript, Vitest
+              y el build en cada pull request.
+            </p>
+          </div>
+        </div>
+      </section>
+
+      <!-- ===== 07 Estimado contra concretado ===== -->
+      <section class="banda alt">
+        <div class="num">07 · Estimado contra concretado</div>
+        <h2>El sistema salió el doble de grande</h2>
+        <p class="bajada">
+          La estimación por Puntos de Función del Sprint 1 contra las líneas medidas al cierre.
+        </p>
+
+        <div class="cifras">
+          <div class="cifra">
+            <b>14.738</b><span>Líneas estimadas</span><small>407,68 PFA, Sprint 1</small>
+          </div>
+          <div class="cifra">
+            <b>30.655</b><span>Líneas reales</span><small>de producción, sin pruebas</small>
+          </div>
+          <div class="cifra">
+            <b>+108 %</b><span>Variación</span><small>2,08 veces lo estimado</small>
+          </div>
+        </div>
+
+        <div class="barras" role="table" aria-label="Líneas de código estimadas y reales por capa">
+          <div class="barra-grupo" role="row">
+            <div class="barra-tit" role="rowheader">Frontend <span class="var">+179 %</span></div>
+            <div class="barra-fila" role="cell">
+              <span class="barra-et">Estimadas</span>
+              <span class="barra-pista"><span class="barra est" style="width: 35.8%"></span></span>
+              <span class="barra-val">8.622</span>
+            </div>
+            <div class="barra-fila" role="cell">
+              <span class="barra-et">Reales</span>
+              <span class="barra-pista"><span class="barra real" style="width: 100%"></span></span>
+              <span class="barra-val">24.053</span>
+            </div>
+          </div>
+          <div class="barra-grupo" role="row">
+            <div class="barra-tit" role="rowheader">Backend <span class="var">+8 %</span></div>
+            <div class="barra-fila" role="cell">
+              <span class="barra-et">Estimadas</span>
+              <span class="barra-pista"><span class="barra est" style="width: 25.4%"></span></span>
+              <span class="barra-val">6.115</span>
+            </div>
+            <div class="barra-fila" role="cell">
+              <span class="barra-et">Reales</span>
+              <span class="barra-pista"><span class="barra real" style="width: 27.4%"></span></span>
+              <span class="barra-val">6.602</span>
+            </div>
+          </div>
+        </div>
+
+        <p class="pie">
+          El 72,4 % de la diferencia se explica por el esqueleto compartido (3.925 líneas) y por
+          alcance que no estaba en el conteo (7.603 líneas), como el inicio de sesión con roles y la
+          página de inicio. Medición con cloc 2.12 sobre el commit <code>86bb44f</code>.
+        </p>
+
+        <div class="grupo-tit sub-tit">Plan contra realidad, sprint por sprint</div>
+        <div class="plan-real">
+          <div class="pr-fila pr-cab" aria-hidden="true">
+            <span>Sprint</span><span>Planificado</span><span>Real</span><span>Cumplido</span>
+          </div>
+          <div class="pr-fila">
+            <b>Sprint 0</b><span class="pr-plan">24/09 – 07/10</span
+            ><span class="pr-real">24/09 – 07/10</span
+            ><span class="pr-cumple"
+              >30 de 31 tareas (97 %); la tabla de riesgos cerró el 09/10</span
+            >
+          </div>
+          <div class="pr-fila">
+            <b>Sprint 1</b><span class="pr-plan">08/10 – 21/10</span
+            ><span class="pr-real">08/10 – 21/10</span
+            ><span class="pr-cumple">13 de 16 tareas (81 %); las otras 3 cerraron el 22/10</span>
+          </div>
+          <div class="pr-fila desfase">
+            <b>Sprint 2</b><span class="pr-plan">22/10 – 28/10</span
+            ><span class="pr-real">22/10 – 30/10 <em>+2 días</em></span
+            ><span class="pr-cumple">21 de 44 HU al 28/10 (48 %); 31 al 30/10 (70 %)</span>
+          </div>
+          <div class="pr-fila desfase">
+            <b>Sprint 3</b><span class="pr-plan">29/10 – 04/11</span
+            ><span class="pr-real">31/10 – 06/11 <em>+2 días</em></span
+            ><span class="pr-cumple"
+              >25 de 26 HU (96 %), incluidas las 13 que pasaron del Sprint 2</span
+            >
+          </div>
+          <div class="pr-fila desfase">
+            <b>Sprint 4</b><span class="pr-plan">05/11 – 11/11</span
+            ><span class="pr-real">07/11 – 13/11 <em>+2 días</em></span
+            ><span class="pr-cumple">13 de 13 cards (100 %), con cuatro integrantes</span>
+          </div>
+          <div class="pr-fila desfase">
+            <b>Cierre</b><span class="pr-plan">12/11 – 15/11</span
+            ><span class="pr-real">14/11 – 25/11 <em>+10 días</em></span
+            ><span class="pr-cumple">Entrega del 15/11; ajustes y despliegue hasta el 25/11</span>
+          </div>
+        </div>
+
+        <p class="pie">
+          Nos estiramos hasta el 25/11 con agregados que no estaban en el plan: el inicio de sesión
+          con roles, detalles estéticos y el despliegue del sistema en la web.
+        </p>
+      </section>
+
+      <!-- ===== 08 Riesgos materializados ===== -->
+      <section class="banda">
+        <div class="num">08 · Riesgos materializados</div>
+        <h2>Lo que se previó y lo que pasó</h2>
+        <p class="bajada">
+          La matriz del Sprint 0 tenía 23 riesgos. La retrospectiva del cierre revisó estos siete.
+        </p>
+
+        <div class="reglas riesgos">
+          <div class="regla">
+            <div class="cod">R01 <span class="estado si">Materializado</span></div>
+            <b>Baja disponibilidad de un responsable de módulo</b>
+            <p>En el Sprint 4, Héctor y Giuliano dejaron de participar.</p>
+            <p class="resp">
+              <strong>Respuesta:</strong> se redistribuyeron sus tareas. Se completó el alcance, con
+              más esfuerzo y más tiempo.
+            </p>
+          </div>
+          <div class="regla">
+            <div class="cod">R03 <span class="estado si">Materializado</span></div>
+            <b>Sprint 1 sobrecargado de tareas manuales y documentales</b>
+            <p>
+              Documentación y estimación, sumadas al trabajo y otras materias, atrasaron los sprints
+              siguientes.
+            </p>
+            <p class="resp">
+              <strong>Respuesta:</strong> reorganizar tareas y ajustar fechas. Se siguió, pero no
+              evitó el atraso.
+            </p>
+          </div>
+          <div class="regla">
+            <div class="cod">R04 <span class="estado parcial">Parcial</span></div>
+            <b>Atraso de Comanda (M4) bloquea Reservas, Pagos y reportes</b>
+            <p>
+              M4 se demoró en lo mínimo que necesitaban M5 y M6, por falta de tiempo; algunas tareas
+              quedaron bloqueadas.
+            </p>
+            <p class="resp">
+              <strong>Respuesta:</strong> priorizar lo mínimo de M4. Destrabó a M5 y M6, después del
+              plazo previsto.
+            </p>
+          </div>
+          <div class="regla">
+            <div class="cod">R05 <span class="estado no">No materializado</span></div>
+            <b>Pruebas de integración tardías antes del 15/11</b>
+            <p>
+              Hubo fallas de integración en el Sprint 4, como <code>mozo_id</code> en Reservas, pero
+              no la consecuencia grave: la prueba completa (S4-05) se hizo.
+            </p>
+            <p class="resp">
+              <strong>Respuesta:</strong> pruebas automatizadas y CI detectaron y corrigieron las
+              incompatibilidades.
+            </p>
+          </div>
+          <div class="regla">
+            <div class="cod">R07 <span class="estado si">Materializado</span></div>
+            <b>Código y pantallas inconsistentes entre módulos</b>
+            <p>
+              El trabajo repartido entre personas, herramientas y agentes de IA obligó a rehacer
+              pantallas en la integración.
+            </p>
+            <p class="resp">
+              <strong>Respuesta:</strong> estándares, componentes comunes y <code>AGENTS.md</code>.
+              Unificaron el sistema, pero no evitaron el retrabajo.
+            </p>
+          </div>
+          <div class="regla">
+            <div class="cod">R09 <span class="estado si">Materializado</span></div>
+            <b>Cambio de atributos en clases compartidas después del diagrama</b>
+            <p>
+              Ocurrió con <code>mozo_id</code> en la Comanda, con impacto menor: sin retrabajo
+              considerable.
+            </p>
+            <p class="resp">
+              <strong>Respuesta:</strong> los módulos afectados adaptaron el contrato.
+            </p>
+          </div>
+          <div class="regla">
+            <div class="cod">R16 <span class="estado no">No materializado</span></div>
+            <b>Entornos locales distintos entre integrantes</b>
+            <p>No hubo problemas relevantes entre las computadoras del equipo.</p>
+            <p class="resp">
+              <strong>Respuesta:</strong> Docker y una configuración compartida del proyecto.
+            </p>
+          </div>
+        </div>
+      </section>
+
+      <!-- ===== 09 En números ===== -->
+      <section class="banda alt">
+        <div class="num">09 · El proyecto en números</div>
+        <h2>Medido, no estimado</h2>
+        <p class="bajada">Datos del repositorio y de la CI.</p>
+
+        <div class="cifras c4">
+          <div class="cifra">
+            <b>440</b><span>Commits</span><small>en <code>main</code></small>
+          </div>
+          <div class="cifra">
+            <b>82</b><span>Pull requests</span
+            ><small>integrados, 78 hacia <code>develop</code></small>
+          </div>
+          <div class="cifra">
+            <b>64</b><span>Historias de usuario</span><small>en 25 épicas</small>
+          </div>
+          <div class="cifra">
+            <b>99</b><span>Endpoints REST</span><small>en <code>/api/v1</code></small>
+          </div>
+          <div class="cifra">
+            <b>21</b><span>Tablas</span><small>con migraciones de Alembic</small>
+          </div>
+          <div class="cifra"><b>40</b><span>Cambios SDD</span><small>en OpenSpec</small></div>
+          <div class="cifra">
+            <b>3.051</b><span>Pruebas backend</span><small>cobertura 98,5 % (mínimo 70 %)</small>
+          </div>
+          <div class="cifra">
+            <b>1.932</b><span>Pruebas frontend</span><small>cobertura 91,1 % (mínimo 60 %)</small>
+          </div>
+        </div>
+      </section>
+
+      <!-- ===== Cierre ===== -->
+      <footer class="cierre">
+        <div class="num">Demostración</div>
+        <h2>Ahora, el sistema funcionando</h2>
+
+        <div class="cierre-grid">
+          <div class="qrs">
+            <div class="qr">
+              <!-- QR generado con QRCodeSVG (qrcode.react) y renderToStaticMarkup: node qr.mjs "https://gestion-restaurante-g3.unpsjb.workers.dev/carta" -->
+              <div class="marco">
+                <svg
+                  role="img"
+                  aria-label="Código QR de la carta pública"
+                  height="152"
+                  width="152"
+                  viewBox="0 0 37 37"
+                  role="img"
+                >
+                  <title>https://gestion-restaurante-g3.unpsjb.workers.dev/carta</title>
+                  <path fill="#ffffff" d="M0,0 h37v37H0z" shape-rendering="crispEdges"></path>
+                  <path
+                    fill="#003368"
+                    d="M2 2h7v1H2zM10 2h4v1H10zM15 2h1v1H15zM17 2h1v1H17zM25 2h1v1H25zM28,2 h7v1H28zM2 3h1v1H2zM8 3h1v1H8zM15 3h2v1H15zM18 3h4v1H18zM23 3h1v1H23zM28 3h1v1H28zM34,3 h1v1H34zM2 4h1v1H2zM4 4h3v1H4zM8 4h1v1H8zM11 4h1v1H11zM14 4h1v1H14zM16 4h1v1H16zM19 4h1v1H19zM23 4h1v1H23zM25 4h1v1H25zM28 4h1v1H28zM30 4h3v1H30zM34,4 h1v1H34zM2 5h1v1H2zM4 5h3v1H4zM8 5h1v1H8zM10 5h1v1H10zM17 5h2v1H17zM20 5h1v1H20zM22 5h1v1H22zM24 5h1v1H24zM26 5h1v1H26zM28 5h1v1H28zM30 5h3v1H30zM34,5 h1v1H34zM2 6h1v1H2zM4 6h3v1H4zM8 6h1v1H8zM10 6h1v1H10zM12 6h2v1H12zM15 6h1v1H15zM18 6h1v1H18zM23 6h1v1H23zM25 6h1v1H25zM28 6h1v1H28zM30 6h3v1H30zM34,6 h1v1H34zM2 7h1v1H2zM8 7h1v1H8zM10 7h1v1H10zM12 7h3v1H12zM16 7h2v1H16zM21 7h1v1H21zM23 7h2v1H23zM26 7h1v1H26zM28 7h1v1H28zM34,7 h1v1H34zM2 8h7v1H2zM10 8h1v1H10zM12 8h1v1H12zM14 8h1v1H14zM16 8h1v1H16zM18 8h1v1H18zM20 8h1v1H20zM22 8h1v1H22zM24 8h1v1H24zM26 8h1v1H26zM28,8 h7v1H28zM10 9h4v1H10zM16 9h1v1H16zM19 9h2v1H19zM23 9h1v1H23zM2 10h1v1H2zM6 10h1v1H6zM8 10h3v1H8zM13 10h1v1H13zM16 10h2v1H16zM19 10h1v1H19zM21 10h4v1H21zM26 10h6v1H26zM34,10 h1v1H34zM2 11h2v1H2zM5 11h3v1H5zM9 11h4v1H9zM14 11h1v1H14zM16 11h3v1H16zM23 11h1v1H23zM25 11h1v1H25zM27 11h1v1H27zM31 11h2v1H31zM2 12h1v1H2zM4 12h2v1H4zM8 12h1v1H8zM11 12h1v1H11zM14 12h4v1H14zM19 12h2v1H19zM25 12h1v1H25zM27 12h1v1H27zM31 12h1v1H31zM33 12h1v1H33zM2 13h2v1H2zM5 13h1v1H5zM7 13h1v1H7zM9 13h1v1H9zM12 13h2v1H12zM15 13h1v1H15zM17 13h1v1H17zM19 13h1v1H19zM22 13h7v1H22zM34,13 h1v1H34zM3 14h3v1H3zM8 14h1v1H8zM11 14h2v1H11zM15 14h1v1H15zM17 14h3v1H17zM21 14h4v1H21zM28 14h4v1H28zM3 15h1v1H3zM6 15h1v1H6zM9 15h4v1H9zM14 15h1v1H14zM16 15h1v1H16zM20 15h1v1H20zM23 15h1v1H23zM25 15h1v1H25zM27 15h1v1H27zM29 15h1v1H29zM32 15h1v1H32zM5 16h1v1H5zM8 16h1v1H8zM12 16h6v1H12zM22 16h1v1H22zM25 16h5v1H25zM31 16h1v1H31zM33 16h1v1H33zM2 17h3v1H2zM7 17h1v1H7zM11 17h2v1H11zM15 17h5v1H15zM21 17h1v1H21zM23 17h6v1H23zM2 18h1v1H2zM4 18h2v1H4zM8 18h2v1H8zM11 18h1v1H11zM14 18h3v1H14zM19 18h1v1H19zM21 18h1v1H21zM23 18h1v1H23zM28 18h1v1H28zM30 18h2v1H30zM33 18h1v1H33zM2 19h1v1H2zM4 19h1v1H4zM7 19h1v1H7zM10 19h1v1H10zM17 19h1v1H17zM20 19h1v1H20zM25 19h1v1H25zM27 19h1v1H27zM31 19h3v1H31zM5 20h1v1H5zM7 20h2v1H7zM10 20h2v1H10zM14 20h4v1H14zM19 20h1v1H19zM22 20h2v1H22zM25 20h5v1H25zM31 20h1v1H31zM33 20h1v1H33zM2 21h6v1H2zM12 21h3v1H12zM16 21h2v1H16zM19 21h3v1H19zM23 21h2v1H23zM27 21h3v1H27zM33 21h1v1H33zM4 22h2v1H4zM8 22h3v1H8zM20 22h5v1H20zM26 22h1v1H26zM28 22h1v1H28zM30 22h2v1H30zM34,22 h1v1H34zM2 23h1v1H2zM4 23h3v1H4zM9 23h3v1H9zM13 23h2v1H13zM18 23h1v1H18zM20 23h1v1H20zM23 23h1v1H23zM25 23h1v1H25zM32 23h2v1H32zM5 24h2v1H5zM8 24h1v1H8zM10 24h4v1H10zM18 24h2v1H18zM22 24h2v1H22zM25 24h3v1H25zM29 24h1v1H29zM32 24h2v1H32zM4 25h2v1H4zM9 25h2v1H9zM13 25h3v1H13zM19 25h5v1H19zM27 25h4v1H27zM33,25 h2v1H33zM2 26h3v1H2zM7 26h2v1H7zM10 26h1v1H10zM12 26h1v1H12zM15 26h3v1H15zM19 26h1v1H19zM23 26h8v1H23zM34,26 h1v1H34zM10 27h2v1H10zM14 27h1v1H14zM17 27h4v1H17zM24 27h3v1H24zM30 27h1v1H30zM32 27h1v1H32zM2 28h7v1H2zM10 28h1v1H10zM12 28h2v1H12zM15 28h1v1H15zM17 28h2v1H17zM20 28h1v1H20zM22 28h2v1H22zM26 28h1v1H26zM28 28h1v1H28zM30 28h2v1H30zM33 28h1v1H33zM2 29h1v1H2zM8 29h1v1H8zM11 29h1v1H11zM15 29h3v1H15zM22 29h2v1H22zM26 29h1v1H26zM30 29h1v1H30zM34,29 h1v1H34zM2 30h1v1H2zM4 30h3v1H4zM8 30h1v1H8zM10 30h1v1H10zM12 30h1v1H12zM14 30h2v1H14zM18 30h1v1H18zM21 30h4v1H21zM26 30h6v1H26zM2 31h1v1H2zM4 31h3v1H4zM8 31h1v1H8zM11 31h2v1H11zM15 31h1v1H15zM19 31h2v1H19zM22 31h1v1H22zM24 31h3v1H24zM28 31h3v1H28zM2 32h1v1H2zM4 32h3v1H4zM8 32h1v1H8zM11 32h2v1H11zM14 32h1v1H14zM17 32h1v1H17zM20 32h1v1H20zM24 32h1v1H24zM28 32h5v1H28zM2 33h1v1H2zM8 33h1v1H8zM11 33h2v1H11zM15 33h5v1H15zM21 33h6v1H21zM2 34h7v1H2zM10 34h1v1H10zM12 34h1v1H12zM14 34h2v1H14zM18 34h2v1H18zM21 34h7v1H21zM34,34 h1v1H34z"
+                    shape-rendering="crispEdges"
+                  ></path>
+                </svg>
+              </div>
+              <span class="qr-titulo">Carta</span>
+              <span class="ruta"
+                >gestion-restaurante-g3<wbr />.unpsjb.workers.dev<wbr />/carta</span
+              >
+            </div>
+            <div class="qr">
+              <!-- QR generado con QRCodeSVG (qrcode.react) y renderToStaticMarkup: node qr.mjs "https://gestion-restaurante-g3.unpsjb.workers.dev/" -->
+              <div class="marco">
+                <svg
+                  aria-label="Código QR de acceso al sistema"
+                  height="152"
+                  width="152"
+                  viewBox="0 0 37 37"
+                  role="img"
+                >
+                  <title>https://gestion-restaurante-g3.unpsjb.workers.dev/</title>
+                  <path fill="#ffffff" d="M0,0 h37v37H0z" shape-rendering="crispEdges"></path>
+                  <path
+                    fill="#003368"
+                    d="M2 2h7v1H2zM11 2h1v1H11zM14 2h3v1H14zM19 2h1v1H19zM21 2h3v1H21zM25 2h1v1H25zM28,2 h7v1H28zM2 3h1v1H2zM8 3h1v1H8zM12 3h2v1H12zM15 3h5v1H15zM22 3h1v1H22zM28 3h1v1H28zM34,3 h1v1H34zM2 4h1v1H2zM4 4h3v1H4zM8 4h1v1H8zM10 4h1v1H10zM12 4h2v1H12zM15 4h1v1H15zM18 4h3v1H18zM23 4h2v1H23zM26 4h1v1H26zM28 4h1v1H28zM30 4h3v1H30zM34,4 h1v1H34zM2 5h1v1H2zM4 5h3v1H4zM8 5h1v1H8zM10 5h4v1H10zM16 5h3v1H16zM22 5h1v1H22zM25 5h1v1H25zM28 5h1v1H28zM30 5h3v1H30zM34,5 h1v1H34zM2 6h1v1H2zM4 6h3v1H4zM8 6h1v1H8zM10 6h4v1H10zM17 6h1v1H17zM20 6h1v1H20zM25 6h1v1H25zM28 6h1v1H28zM30 6h3v1H30zM34,6 h1v1H34zM2 7h1v1H2zM8 7h1v1H8zM10 7h2v1H10zM15 7h1v1H15zM17 7h2v1H17zM22 7h1v1H22zM24 7h1v1H24zM26 7h1v1H26zM28 7h1v1H28zM34,7 h1v1H34zM2 8h7v1H2zM10 8h1v1H10zM12 8h1v1H12zM14 8h1v1H14zM16 8h1v1H16zM18 8h1v1H18zM20 8h1v1H20zM22 8h1v1H22zM24 8h1v1H24zM26 8h1v1H26zM28,8 h7v1H28zM10 9h1v1H10zM12 9h3v1H12zM16 9h2v1H16zM23 9h4v1H23zM2 10h1v1H2zM4 10h5v1H4zM11 10h1v1H11zM14 10h2v1H14zM17 10h1v1H17zM19 10h1v1H19zM24 10h1v1H24zM26 10h1v1H26zM28 10h5v1H28zM3 11h1v1H3zM5 11h3v1H5zM9 11h2v1H9zM13 11h1v1H13zM18 11h1v1H18zM21 11h2v1H21zM25 11h1v1H25zM28 11h2v1H28zM31,11 h4v1H31zM6 12h1v1H6zM8 12h2v1H8zM11 12h1v1H11zM14 12h1v1H14zM17 12h2v1H17zM20 12h1v1H20zM24 12h1v1H24zM26 12h2v1H26zM30 12h1v1H30zM32 12h2v1H32zM2 13h1v1H2zM4 13h1v1H4zM6 13h2v1H6zM9 13h1v1H9zM11 13h3v1H11zM16 13h3v1H16zM22 13h2v1H22zM27 13h2v1H27zM30 13h3v1H30zM34,13 h1v1H34zM3 14h1v1H3zM5 14h1v1H5zM8 14h1v1H8zM10 14h2v1H10zM20 14h1v1H20zM24 14h1v1H24zM27 14h1v1H27zM30 14h2v1H30zM33,14 h2v1H33zM2 15h2v1H2zM6 15h1v1H6zM11 15h1v1H11zM14 15h5v1H14zM22 15h1v1H22zM25 15h1v1H25zM28 15h1v1H28zM32,15 h3v1H32zM2 16h2v1H2zM5 16h1v1H5zM8 16h6v1H8zM15 16h1v1H15zM19 16h3v1H19zM24 16h1v1H24zM27 16h4v1H27zM32 16h2v1H32zM3 17h2v1H3zM7 17h1v1H7zM14 17h2v1H14zM18 17h1v1H18zM20 17h4v1H20zM27 17h2v1H27zM30 17h3v1H30zM4 18h1v1H4zM8 18h1v1H8zM12 18h5v1H12zM19 18h1v1H19zM21 18h2v1H21zM27 18h1v1H27zM29 18h3v1H29zM34,18 h1v1H34zM2 19h3v1H2zM6 19h1v1H6zM10 19h4v1H10zM16 19h1v1H16zM19 19h5v1H19zM25 19h1v1H25zM28 19h2v1H28zM31 19h2v1H31zM34,19 h1v1H34zM4 20h2v1H4zM7 20h5v1H7zM13 20h2v1H13zM16 20h4v1H16zM22 20h3v1H22zM27 20h4v1H27zM32 20h2v1H32zM3 21h1v1H3zM5 21h3v1H5zM11 21h2v1H11zM14 21h1v1H14zM16 21h6v1H16zM23 21h1v1H23zM25 21h9v1H25zM2 22h2v1H2zM5 22h1v1H5zM8 22h2v1H8zM13 22h1v1H13zM15 22h1v1H15zM17 22h2v1H17zM24 22h1v1H24zM26 22h2v1H26zM29 22h3v1H29zM33 22h1v1H33zM2 23h1v1H2zM7 23h1v1H7zM9 23h1v1H9zM12 23h1v1H12zM14 23h2v1H14zM17 23h1v1H17zM20 23h1v1H20zM25 23h1v1H25zM27 23h3v1H27zM32 23h1v1H32zM34,23 h1v1H34zM2 24h1v1H2zM8 24h6v1H8zM15 24h1v1H15zM17 24h2v1H17zM20 24h1v1H20zM22 24h3v1H22zM27 24h1v1H27zM29 24h3v1H29zM33 24h1v1H33zM2 25h1v1H2zM6 25h2v1H6zM10 25h1v1H10zM13 25h1v1H13zM17 25h1v1H17zM21 25h9v1H21zM31 25h2v1H31zM34,25 h1v1H34zM2 26h1v1H2zM5 26h1v1H5zM7 26h2v1H7zM12 26h3v1H12zM16 26h2v1H16zM19 26h1v1H19zM21 26h2v1H21zM24 26h7v1H24zM10 27h2v1H10zM13 27h2v1H13zM18 27h1v1H18zM20 27h7v1H20zM30 27h1v1H30zM32,27 h3v1H32zM2 28h7v1H2zM15 28h3v1H15zM20 28h1v1H20zM22 28h5v1H22zM28 28h1v1H28zM30 28h1v1H30zM32 28h2v1H32zM2 29h1v1H2zM8 29h1v1H8zM10 29h2v1H10zM13 29h1v1H13zM15 29h1v1H15zM17 29h2v1H17zM22 29h5v1H22zM30 29h3v1H30zM34,29 h1v1H34zM2 30h1v1H2zM4 30h3v1H4zM8 30h1v1H8zM10 30h1v1H10zM12 30h2v1H12zM17 30h1v1H17zM20 30h1v1H20zM24 30h1v1H24zM26 30h6v1H26zM33,30 h2v1H33zM2 31h1v1H2zM4 31h3v1H4zM8 31h1v1H8zM10 31h1v1H10zM13 31h1v1H13zM15 31h5v1H15zM21 31h1v1H21zM23 31h5v1H23zM30 31h1v1H30zM33,31 h2v1H33zM2 32h1v1H2zM4 32h3v1H4zM8 32h1v1H8zM10 32h1v1H10zM13 32h3v1H13zM19 32h1v1H19zM25 32h2v1H25zM28 32h2v1H28zM2 33h1v1H2zM8 33h1v1H8zM12 33h1v1H12zM14 33h1v1H14zM16 33h1v1H16zM18 33h1v1H18zM20 33h4v1H20zM30 33h3v1H30zM2 34h7v1H2zM10 34h1v1H10zM12 34h2v1H12zM16 34h1v1H16zM18 34h2v1H18zM24 34h3v1H24zM28 34h2v1H28zM33 34h1v1H33z"
+                    shape-rendering="crispEdges"
+                  ></path>
+                </svg>
+              </div>
+              <span class="qr-titulo">Acceso al sistema</span>
+              <span class="ruta">gestion-restaurante-g3<wbr />.unpsjb.workers.dev</span>
+            </div>
+          </div>
+          <div class="cierre-texto">
+            <p>
+              Vamos a recorrer el circuito completo con un usuario de cada rol: encargado, mozo y
+              chef.
+            </p>
+            <p>
+              La carta pública muestra los productos, los menús ejecutivos y las promociones
+              vigentes, sin iniciar sesión, y se descarga en PDF.
+            </p>
+          </div>
+        </div>
+
+        <div class="equipo">
+          <strong
+            >Grupo 3: Franco Martín Soler · Joaquín Cardoso Díaz · Giuliano Giannoncelli · Juan
+            Ignacio Riquelme · Federico Cabaña · Héctor Sánchez</strong
+          ><br />
+          Docentes: Sebastián Schanz · Guillermo Urrutia<br />
+          Ingeniería de Software III · Facultad de Ingeniería, Sede Trelew · UNPSJB · 2026
+        </div>
+      </footer>
+    </main>
+  </body>
+</html>
