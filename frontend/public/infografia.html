@@ -21,7 +21,7 @@
   feature/EXT-01-carta-publica (con cambios sin confirmar); referencias remotas sin actualizar
   (sin git fetch): origin/main y origin/develop al 18/11/2026.
 
-  Sección 07 · El proyecto en números
+  Sección 10 · El proyecto en números
     440 commits ........ git rev-list --count origin/main
     82 PR integrados ... gh pr list -R franwe-jpg/gestion-restaurante-G3 --state merged --limit 1000 --json number | jq length
                          (78 hacia develop, 3 hacia main, 1 hacia otra rama)
@@ -29,13 +29,35 @@
                          print(sum(m in ('get','post','put','patch','delete') for v in s['paths'].values() for m in v))"
                          (operaciones de OpenAPI, 75 rutas; incluye /api/v1/salud y la carta pública de EXT-01)
     21 tablas .......... cd backend && python -c "import app.main; from app.database import Base; print(len(Base.metadata.tables))"
-    30.655 LDC ......... SPRINT-4/C-01-parte1-metricas-ldc.md (cloc 2.12, commit 86bb44f, producción TS/TSX + Python)
-    14.738 LDC / +108 %  SPRINT-4/C-01-parte1-metricas-ldc.md, secciones 1 y 5 (407,68 PFA)
     Pruebas backend .... cd backend && pytest --cov -q   (3.051 pruebas, 98,51 % de cobertura)
     Pruebas frontend ... cd frontend && npm run test:coverage   (1.932 pruebas, 91,14 % de sentencias)
     40 cambios SDD ..... ls -d openspec/changes/*/ | grep -v archive | wc -l  (31)  +  ls openspec/changes/archive | wc -l  (9)
     64 HU .............. SPRINT-0/S0-11-informe-sprint-0.md («64, agrupadas en 25 épicas»)
-    13 contratos ....... grep -c "importlinter.contracts" backend/pyproject.toml
+    13 contratos ....... grep -c "importlinter.contracts" backend/pyproject.toml   (sección 05)
+
+  Sección 08 · Estimado contra concretado
+    14.738 / 30.655 LDC, +108 %, frontend 8.622 → 24.053 (+179 %), backend 6.115 → 6.602 (+8 %),
+    407,68 PFA, 72,4 % explicado (3.925 esqueleto + 7.603 alcance extra), cloc 2.12 sobre 86bb44f,
+    fecha de medición 17/11 ... SPRINT-4/C-01-parte1-metricas-ldc.md (secciones 1, 4, 5 y 7) y
+                                frontend/public/Informe-final-ISFPP-G3.pdf («Métricas de líneas de código»)
+    Barras: ancho = LDC / 24.053 (el mayor valor).
+    Fechas planificadas ......... git show e9a07c3:SPRINT-0/Plan-de-trabajo-Sprint.md (24/09, sección «Roadmap»):
+                                  S2 22/10–28/10, S3 29/10–04/11, S4 05/11–11/11, Cierre 12/11–15/11 (4 días)
+    Fechas reales ............... SPRINT-0/Plan-de-trabajo-Sprint.md actual (S3 31/10–06/11, S4 07/11–13/11,
+                                  Cierre 14/11–15/11) e informes de sprint
+    Cumplimiento por sprint ..... S0-11 (30 de 31 tareas al 07/10; S0-10 el 09/10), S1-11 (13 de 16; 3 el 22/10),
+                                  S2-03 (21 de 44 HU al 28/10, 31 al 30/10), S3-02 (25 de 26 HU),
+                                  S4-07 (13 de 13 cards, cuatro integrantes). Informes S1 a S4:
+                                  git show 13edad5:SPRINT-<n>/<informe>.md (rama feature/C-01-documentos-drive)
+
+  Sección 09 · Riesgos materializados
+    Estado, causa y respuesta ... frontend/public/Informe-final-ISFPP-G3.pdf, «Retrospectiva de riesgos»
+                                  (pdftotext -layout; R01, R03, R04, R05, R07, R09 y R16, y la tabla
+                                  «Evaluación de las medidas de mitigación y contingencia»)
+    Nombres, 23 riesgos y línea de corte (R01 a R07 en gestión activa) ... SPRINT-0/S0-10-riesgos.md
+    R05 y R16 figuran como «no materializado»: el informe dice que no ocurrió la consecuencia más grave
+    (R05) y que el riesgo no se considera materializado (R16). R04: «se materializó parcialmente».
+    R09: «efectivamente ocurrió, pero su impacto fue menor».
 
   Otras fuentes: material-catedra/propuesta-ISFPP-2026.pdf (58 funcionalidades, 6 reportes), AGENTS.md
   (módulos y responsables), SPRINT-0/Plan-de-trabajo-Sprint.md (fechas, docentes, alcance por módulo),
@@ -747,6 +769,22 @@
         gap: 1.25rem 1.75rem;
         align-items: center;
       }
+      .qrs {
+        display: flex;
+        flex-wrap: wrap;
+        justify-content: center;
+        gap: 1.25rem;
+        flex: none;
+      }
+      .qr .qr-titulo {
+        display: block;
+        margin-top: 0.55rem;
+        font-size: 0.8rem;
+        font-weight: 600;
+        letter-spacing: 0.08em;
+        text-transform: uppercase;
+        color: var(--ambar);
+      }
       .qr {
         width: 168px;
         flex: none;
@@ -772,8 +810,8 @@
       }
       .qr .ruta {
         display: block;
-        overflow-wrap: anywhere;
-        margin-top: 0.45rem;
+        overflow-wrap: break-word;
+        margin-top: 0.15rem;
         font-size: 0.76rem;
         font-weight: 600;
         color: #fff;
@@ -797,6 +835,152 @@
         font-weight: 600;
       }
 
+      /* ---------- 08 · Estimado contra concretado ---------- */
+      .cifras.c4 {
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+      }
+      .barras {
+        margin-top: 1.2rem;
+        display: flex;
+        flex-direction: column;
+        gap: 1rem;
+      }
+      .barra-tit {
+        font-size: 0.86rem;
+        font-weight: 600;
+        color: var(--azul);
+        margin-bottom: 0.35rem;
+      }
+      .barra-tit .var {
+        margin-left: 0.4rem;
+        color: var(--ambar-osc);
+      }
+      .barra-fila {
+        display: grid;
+        grid-template-columns: 78px 1fr 64px;
+        gap: 0.6rem;
+        align-items: center;
+        font-size: 0.8rem;
+        color: var(--tinta-suave);
+        font-variant-numeric: tabular-nums;
+      }
+      .barra-fila + .barra-fila {
+        margin-top: 0.3rem;
+      }
+      .barra-pista {
+        height: 14px;
+        background: var(--banda);
+        border-radius: 3px;
+        overflow: hidden;
+      }
+      .banda.alt .barra-pista {
+        background: var(--papel);
+      }
+      .barra {
+        display: block;
+        height: 100%;
+        border-radius: 3px;
+      }
+      .barra.est {
+        background: var(--azul-claro);
+        opacity: 0.55;
+      }
+      .barra.real {
+        background: var(--azul);
+      }
+      .barra-val {
+        text-align: right;
+        font-weight: 500;
+        color: var(--tinta);
+      }
+      .sub-tit {
+        margin-top: 1.6rem;
+      }
+      .plan-real {
+        border: 1px solid var(--linea);
+      }
+      .pr-fila {
+        display: grid;
+        grid-template-columns: 76px 0.9fr 1.1fr 1.7fr;
+        gap: 0.6rem;
+        padding: 0.6rem 0.95rem;
+        border-bottom: 1px solid var(--linea);
+        font-size: 0.84rem;
+        color: var(--tinta-suave);
+        align-items: baseline;
+        font-variant-numeric: tabular-nums;
+      }
+      .pr-fila:last-child {
+        border-bottom: 0;
+      }
+      .pr-fila b {
+        font-weight: 600;
+        color: var(--azul);
+      }
+      .pr-cab {
+        font-size: 0.64rem;
+        font-weight: 600;
+        letter-spacing: 0.1em;
+        text-transform: uppercase;
+        color: var(--gris);
+      }
+      .pr-real {
+        color: var(--tinta);
+        font-weight: 500;
+      }
+      .pr-real em {
+        font-style: normal;
+        font-size: 0.7rem;
+        font-weight: 600;
+        color: var(--ambar-osc);
+        white-space: nowrap;
+      }
+      .pr-fila.desfase {
+        box-shadow: inset 3px 0 0 var(--ambar);
+      }
+
+      /* ---------- 09 · Riesgos ---------- */
+      .reglas.riesgos {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
+      .riesgos .regla:last-child:nth-child(odd) {
+        grid-column: 1 / -1;
+      }
+      .riesgos .cod {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 0.4rem;
+      }
+      .estado {
+        font-size: 0.6rem;
+        font-weight: 600;
+        letter-spacing: 0.08em;
+        text-transform: uppercase;
+        padding: 0.12rem 0.45rem;
+        border-radius: 999px;
+      }
+      .estado.si {
+        background: #fff1db;
+        color: #7a4900;
+        box-shadow: inset 0 0 0 1px #ffcc80;
+      }
+      .estado.parcial {
+        background: #fff8ec;
+        color: #7a4900;
+        box-shadow: inset 0 0 0 1px #ffe0b2;
+      }
+      .estado.no {
+        background: #e3edf8;
+        color: var(--azul-osc);
+        box-shadow: inset 0 0 0 1px #b9cde4;
+      }
+      .regla p.resp {
+        margin-top: 0.2rem;
+        padding-top: 0.35rem;
+        border-top: 1px dashed var(--linea);
+      }
+
       /* ---------- Pantallas angostas ---------- */
       @media (max-width: 600px) {
         .sprints {
@@ -813,8 +997,38 @@
         .cifras {
           grid-template-columns: repeat(2, minmax(0, 1fr));
         }
-        .cifra:last-child {
+        .cifras.c4 {
+          grid-template-columns: repeat(2, minmax(0, 1fr));
+        }
+        .reglas.riesgos {
+          grid-template-columns: 1fr;
+        }
+        .cifra:last-child:nth-child(odd) {
           grid-column: 1 / -1;
+        }
+        .pr-fila {
+          grid-template-columns: 1fr 1fr;
+          gap: 0.15rem 0.6rem;
+          padding: 0.6rem 0.75rem;
+        }
+        .pr-fila b,
+        .pr-cumple {
+          grid-column: 1 / -1;
+        }
+        .pr-cab {
+          display: none;
+        }
+        .pr-plan::before {
+          content: 'Plan ';
+          color: var(--gris);
+        }
+        .pr-real::before {
+          content: 'Real ';
+          color: var(--gris);
+          font-weight: 400;
+        }
+        .barra-fila {
+          grid-template-columns: 64px 1fr 52px;
         }
         .fila,
         .capa {
@@ -885,6 +1099,9 @@
         .fila,
         .capa,
         .comparativa,
+        .barras,
+        .plan-real,
+        .pr-fila,
         .flujo,
         .destacado,
         .cierre-grid,
@@ -1064,8 +1281,7 @@
           <span>Ingeniería de Software III · UNPSJB</span>
           <span>ISFPP 2026</span>
           <span>Grupo 3</span>
-          <span>6 integrantes</span>
-          <span>24/09 – 15/11/2026</span>
+          <span>24/09 – 25/11/2026</span>
         </div>
       </section>
 
@@ -1201,84 +1417,9 @@
         </div>
       </section>
 
-      <!-- ===== 03 Módulos ===== -->
+      <!-- ===== 03 Roles ===== -->
       <section class="banda alt">
-        <div class="num">03 · Módulos</div>
-        <h2>Seis módulos, seis responsables</h2>
-        <p class="bajada">
-          Cada integrante fue dueño de un módulo, de las historias de usuario a las pruebas.
-        </p>
-
-        <div class="modulos">
-          <div class="modulo">
-            <div class="icono">
-              <svg class="ico" aria-hidden="true"><use href="#i-carta" /></svg>
-            </div>
-            <div>
-              <span class="cod">M1</span><b>Productos y Carta</b
-              ><span class="resp">Franco Martín Soler · Scrum Master y desarrollador</span>
-              <p>Platos, postres, bebidas y secciones. 14 funcionalidades.</p>
-            </div>
-          </div>
-          <div class="modulo">
-            <div class="icono">
-              <svg class="ico" aria-hidden="true"><use href="#i-menus" /></svg>
-            </div>
-            <div>
-              <span class="cod">M2</span><b>Menús y Promociones</b
-              ><span class="resp">Joaquín Cardoso Díaz</span>
-              <p>Menú ejecutivo, menú del día y promociones. 9 funcionalidades.</p>
-            </div>
-          </div>
-          <div class="modulo">
-            <div class="icono">
-              <svg class="ico" aria-hidden="true"><use href="#i-salon" /></svg>
-            </div>
-            <div>
-              <span class="cod">M3</span><b>Salón y Mozos</b
-              ><span class="resp">Giuliano Giannoncelli</span>
-              <p>Mesas, sectores y mozos. 12 funcionalidades.</p>
-            </div>
-          </div>
-          <div class="modulo">
-            <div class="icono">
-              <svg class="ico" aria-hidden="true"><use href="#i-atencion" /></svg>
-            </div>
-            <div>
-              <span class="cod">M4</span><b>Atención al Público</b
-              ><span class="resp">Juan Ignacio Riquelme</span>
-              <p>Clientes y ciclo de la comanda. 10 funcionalidades.</p>
-            </div>
-          </div>
-          <div class="modulo">
-            <div class="icono">
-              <svg class="ico" aria-hidden="true"><use href="#i-reservas" /></svg>
-            </div>
-            <div>
-              <span class="cod">M5</span><b>Reservas</b><span class="resp">Federico Cabaña</span>
-              <p>Reservas, cancelaciones y comanda con reserva. 6 funcionalidades.</p>
-            </div>
-          </div>
-          <div class="modulo">
-            <div class="icono">
-              <svg class="ico" aria-hidden="true"><use href="#i-pagos" /></svg>
-            </div>
-            <div>
-              <span class="cod">M6</span><b>Pagos</b><span class="resp">Héctor Sánchez</span>
-              <p>Facturas, cobros, comprobantes y medios de pago. 7 funcionalidades.</p>
-            </div>
-          </div>
-        </div>
-
-        <p class="pie">
-          En el Sprint 3 se reasignaron 6 HU entre módulos para destrabar la comanda. En el Sprint 4
-          el equipo siguió con cuatro integrantes y repartió las tareas de M3 y M6.
-        </p>
-      </section>
-
-      <!-- ===== 04 Roles ===== -->
-      <section class="banda">
-        <div class="num">04 · Roles</div>
+        <div class="num">03 · Roles</div>
         <h2>Tres roles, cada uno con su permiso</h2>
         <p class="bajada">
           Inicio de sesión con correo y contraseña. Cada pantalla y cada endpoint controla el
@@ -1323,16 +1464,11 @@
             </div>
           </div>
         </div>
-
-        <p class="pie">
-          Matriz única de 15 permisos (<code>shared/permisos.py</code>, HU-TR-01). Un usuario con
-          varios roles recibe la suma de sus permisos. La carta pública no requiere sesión.
-        </p>
       </section>
 
-      <!-- ===== 05 Reglas ===== -->
-      <section class="banda alt">
-        <div class="num">05 · Reglas del negocio</div>
+      <!-- ===== 04 Reglas ===== -->
+      <section class="banda">
+        <div class="num">04 · Reglas del negocio</div>
         <h2>Lo difícil no fue programarlo</h2>
         <p class="bajada">
           Fue acordar qué reglas tenía que respetar. Cada una tiene su HU, su spec y sus pruebas.
@@ -1399,153 +1535,84 @@
         </div>
       </section>
 
-      <!-- ===== 06 Técnica ===== -->
-      <section class="banda">
-        <div class="num">06 · Dimensión técnica</div>
-        <h2>Arquitectura en capas, por módulo</h2>
-        <p class="bajada">
-          La regla de negocio vive en un solo lugar: el <code>service</code> de su módulo.
-        </p>
-
-        <div class="flujo" aria-label="Flujo de una solicitud">
-          <span class="extremo">Cliente</span><i>→</i> <span>router</span><i>→</i>
-          <span>service</span><i>→</i> <span>repository</span><i>→</i> <span>models</span><i>→</i>
-          <span class="extremo">SQLite</span>
-        </div>
-
-        <div class="capas">
-          <div class="capa">
-            <b>router</b
-            ><span
-              >Recibe la solicitud HTTP y delega en el <code>service</code>. Aplica el permiso del
-              rol (D-13).</span
-            >
-          </div>
-          <div class="capa">
-            <b>service</b><span>Reglas de negocio y transacciones. No conoce FastAPI.</span>
-          </div>
-          <div class="capa">
-            <b>repository</b><span>Consultas parametrizadas con SQLAlchemy (D-02).</span>
-          </div>
-          <div class="capa">
-            <b>models · schemas</b
-            ><span
-              >Tablas por un lado, contrato de la API por el otro: la API nunca devuelve un modelo
-              (D-06).</span
-            >
-          </div>
-        </div>
-
-        <p class="destacado">
-          <strong>13 contratos de importación</strong> verificados por <code>import-linter</code> en
-          cada pull request. Un módulo solo usa el <code>service</code> de otro, nunca su
-          <code>router</code>, <code>repository</code>, <code>models</code> ni
-          <code>schemas</code> (D-04, RNF-MAN-09).
-        </p>
-
-        <div class="grupo">
-          <div class="grupo-tit">Frontend</div>
-          <div class="chips">
-            <span class="chip"><b>React</b> 19.3.1</span>
-            <span class="chip"><b>TypeScript</b> 6.0.3</span>
-            <span class="chip"><b>Vite</b> 8.3.4</span>
-            <span class="chip"><b>React Router</b> 7.18.4</span>
-            <span class="chip"><b>Tailwind CSS</b> 4.3.3</span>
-            <span class="chip"><b>Vitest</b> 5.0.5</span>
-            <span class="chip"><b>ESLint</b> 10.13.0</span>
-            <span class="chip"><b>Prettier</b> 3.9.10</span>
-          </div>
-        </div>
-
-        <div class="grupo">
-          <div class="grupo-tit">Backend</div>
-          <div class="chips">
-            <span class="chip"><b>Python</b> 3.12</span>
-            <span class="chip"><b>FastAPI</b> 0.146.0</span>
-            <span class="chip"><b>SQLAlchemy</b> 2.1.5</span>
-            <span class="chip"><b>Alembic</b> 1.20.0</span>
-            <span class="chip"><b>SQLite</b></span>
-            <span class="chip"><b>fpdf2</b> 2.9.0</span>
-            <span class="chip"><b>bcrypt</b> 5.0.0</span>
-            <span class="chip"><b>pytest</b> 9.1.1</span>
-            <span class="chip"><b>Ruff</b> 0.17.1</span>
-            <span class="chip"><b>import-linter</b> 2.15</span>
-          </div>
-        </div>
-
-        <p class="pie">
-          Stack fijado por la cátedra: React, FastAPI y SQLite. Docker Compose levanta el sistema
-          con datos de prueba.
-        </p>
-      </section>
-
-      <!-- ===== 07 En números ===== -->
+      <!-- ===== 05 Organización ===== -->
       <section class="banda alt">
-        <div class="num">07 · El proyecto en números</div>
-        <h2>Medido, no estimado</h2>
-        <p class="bajada">Datos del repositorio, de la CI y del informe de cierre.</p>
+        <div class="num">05 · Organización del grupo</div>
+        <h2>Seis módulos, seis responsables</h2>
+        <p class="bajada">
+          Cada integrante fue dueño de un módulo, de las historias de usuario a las pruebas.
+        </p>
 
-        <div class="cifras">
-          <div class="cifra">
-            <b>440</b><span>Commits</span><small>en <code>main</code></small>
+        <div class="modulos">
+          <div class="modulo">
+            <div class="icono">
+              <svg class="ico" aria-hidden="true"><use href="#i-carta" /></svg>
+            </div>
+            <div>
+              <span class="cod">M1</span><b>Productos y Carta</b
+              ><span class="resp">Franco Martín Soler · Scrum Master</span>
+              <p>Platos, postres, bebidas y secciones. 14 funcionalidades.</p>
+            </div>
           </div>
-          <div class="cifra">
-            <b>82</b><span>Pull requests</span
-            ><small>integrados, 78 hacia <code>develop</code></small>
+          <div class="modulo">
+            <div class="icono">
+              <svg class="ico" aria-hidden="true"><use href="#i-menus" /></svg>
+            </div>
+            <div>
+              <span class="cod">M2</span><b>Menús y Promociones</b
+              ><span class="resp">Joaquín Cardoso Díaz</span>
+              <p>Menú ejecutivo, menú del día y promociones. 9 funcionalidades.</p>
+            </div>
           </div>
-          <div class="cifra">
-            <b>64</b><span>Historias de usuario</span><small>en 25 épicas</small>
+          <div class="modulo">
+            <div class="icono">
+              <svg class="ico" aria-hidden="true"><use href="#i-salon" /></svg>
+            </div>
+            <div>
+              <span class="cod">M3</span><b>Salón y Mozos</b
+              ><span class="resp">Giuliano Giannoncelli</span>
+              <p>Mesas, sectores y mozos. 12 funcionalidades.</p>
+            </div>
           </div>
-          <div class="cifra">
-            <b>99</b><span>Endpoints REST</span><small>en <code>/api/v1</code></small>
+          <div class="modulo">
+            <div class="icono">
+              <svg class="ico" aria-hidden="true"><use href="#i-atencion" /></svg>
+            </div>
+            <div>
+              <span class="cod">M4</span><b>Atención al Público</b
+              ><span class="resp">Juan Ignacio Riquelme</span>
+              <p>Clientes y ciclo de la comanda. 10 funcionalidades.</p>
+            </div>
           </div>
-          <div class="cifra">
-            <b>21</b><span>Tablas</span><small>con migraciones de Alembic</small>
+          <div class="modulo">
+            <div class="icono">
+              <svg class="ico" aria-hidden="true"><use href="#i-reservas" /></svg>
+            </div>
+            <div>
+              <span class="cod">M5</span><b>Reservas</b><span class="resp">Federico Cabaña</span>
+              <p>Reservas, cancelaciones y comanda con reserva. 6 funcionalidades.</p>
+            </div>
           </div>
-          <div class="cifra"><b>40</b><span>Cambios SDD</span><small>en OpenSpec</small></div>
-          <div class="cifra">
-            <b>3.051</b><span>Pruebas backend</span><small>cobertura 98,5 % (mínimo 70 %)</small>
-          </div>
-          <div class="cifra">
-            <b>1.932</b><span>Pruebas frontend</span><small>cobertura 91,1 % (mínimo 60 %)</small>
-          </div>
-          <div class="cifra">
-            <b>30.655</b><span>Líneas de código</span><small>de producción, sin pruebas</small>
-          </div>
-        </div>
-
-        <div class="comparativa" role="table" aria-label="Líneas de código estimadas y reales">
-          <div class="fila-c cab" role="row">
-            <span role="columnheader">Capa</span
-            ><span class="der" role="columnheader">Estimadas</span
-            ><span class="der" role="columnheader">Reales</span
-            ><span class="der" role="columnheader">Variación</span>
-          </div>
-          <div class="fila-c" role="row">
-            <span role="cell">Frontend</span><span class="der" role="cell">8.622</span
-            ><span class="der" role="cell">24.053</span><span class="var" role="cell">+179 %</span>
-          </div>
-          <div class="fila-c" role="row">
-            <span role="cell">Backend</span><span class="der" role="cell">6.115</span
-            ><span class="der" role="cell">6.602</span><span class="var" role="cell">+8 %</span>
-          </div>
-          <div class="fila-c" role="row">
-            <span role="cell">Total</span><span class="der" role="cell">14.738</span
-            ><span class="der" role="cell">30.655</span><span class="var" role="cell">+108 %</span>
+          <div class="modulo">
+            <div class="icono">
+              <svg class="ico" aria-hidden="true"><use href="#i-pagos" /></svg>
+            </div>
+            <div>
+              <span class="cod">M6</span><b>Pagos</b><span class="resp">Héctor Sánchez</span>
+              <p>Facturas, cobros, comprobantes y medios de pago. 7 funcionalidades.</p>
+            </div>
           </div>
         </div>
 
         <p class="pie">
-          La estimación por Puntos de Función (407,68 PFA, Sprint 1) previó 14.738 líneas. El 72,4 %
-          de la diferencia se explica por el esqueleto compartido y por alcance que no estaba en el
-          conteo, como el inicio de sesión con roles y la página de inicio. Medición con cloc 2.12
-          sobre el commit <code>86bb44f</code>.
+          En el Sprint 3 se reasignaron 6 HU entre módulos para destrabar la comanda. En el Sprint 4
+          el equipo siguió con cuatro integrantes y repartió las tareas de M3 y M6.
         </p>
       </section>
 
-      <!-- ===== 08 Gestión ===== -->
+      <!-- ===== 06 Gestión ===== -->
       <section class="banda">
-        <div class="num">08 · Dimensión gestión</div>
+        <div class="num">06 · Dimensión gestión</div>
         <h2>Scrum en cinco sprints y un cierre</h2>
         <p class="bajada">
           Dos sprints de dos semanas para planificar y diseñar; tres de una semana para implementar.
@@ -1604,13 +1671,229 @@
             </p>
           </div>
         </div>
+      </section>
+
+      <!-- ===== 07 Estimado contra concretado ===== -->
+      <section class="banda alt">
+        <div class="num">07 · Estimado contra concretado</div>
+        <h2>El sistema salió el doble de grande</h2>
+        <p class="bajada">
+          La estimación por Puntos de Función del Sprint 1 contra las líneas medidas al cierre.
+        </p>
+
+        <div class="cifras">
+          <div class="cifra">
+            <b>14.738</b><span>Líneas estimadas</span><small>407,68 PFA, Sprint 1</small>
+          </div>
+          <div class="cifra">
+            <b>30.655</b><span>Líneas reales</span><small>de producción, sin pruebas</small>
+          </div>
+          <div class="cifra">
+            <b>+108 %</b><span>Variación</span><small>2,08 veces lo estimado</small>
+          </div>
+        </div>
+
+        <div class="barras" role="table" aria-label="Líneas de código estimadas y reales por capa">
+          <div class="barra-grupo" role="row">
+            <div class="barra-tit" role="rowheader">Frontend <span class="var">+179 %</span></div>
+            <div class="barra-fila" role="cell">
+              <span class="barra-et">Estimadas</span>
+              <span class="barra-pista"><span class="barra est" style="width: 35.8%"></span></span>
+              <span class="barra-val">8.622</span>
+            </div>
+            <div class="barra-fila" role="cell">
+              <span class="barra-et">Reales</span>
+              <span class="barra-pista"><span class="barra real" style="width: 100%"></span></span>
+              <span class="barra-val">24.053</span>
+            </div>
+          </div>
+          <div class="barra-grupo" role="row">
+            <div class="barra-tit" role="rowheader">Backend <span class="var">+8 %</span></div>
+            <div class="barra-fila" role="cell">
+              <span class="barra-et">Estimadas</span>
+              <span class="barra-pista"><span class="barra est" style="width: 25.4%"></span></span>
+              <span class="barra-val">6.115</span>
+            </div>
+            <div class="barra-fila" role="cell">
+              <span class="barra-et">Reales</span>
+              <span class="barra-pista"><span class="barra real" style="width: 27.4%"></span></span>
+              <span class="barra-val">6.602</span>
+            </div>
+          </div>
+        </div>
 
         <p class="pie">
-          Scrum sin Product Owner, con Franco Martín Soler como Scrum Master y desarrollador.
-          Gateways G0 (07/10), G1 (21/10) y G2 (06/11). El Sprint 2 se extendió hasta el 30/10; los
-          sprints 3 y 4 se corrieron dos días y el Cierre pasó de cuatro a dos días para mantener la
-          entrega del 15/11.
+          El 72,4 % de la diferencia se explica por el esqueleto compartido (3.925 líneas) y por
+          alcance que no estaba en el conteo (7.603 líneas), como el inicio de sesión con roles y la
+          página de inicio. Medición con cloc 2.12 sobre el commit <code>86bb44f</code>.
         </p>
+
+        <div class="grupo-tit sub-tit">Plan contra realidad, sprint por sprint</div>
+        <div class="plan-real">
+          <div class="pr-fila pr-cab" aria-hidden="true">
+            <span>Sprint</span><span>Planificado</span><span>Real</span><span>Cumplido</span>
+          </div>
+          <div class="pr-fila">
+            <b>Sprint 0</b><span class="pr-plan">24/09 – 07/10</span
+            ><span class="pr-real">24/09 – 07/10</span
+            ><span class="pr-cumple"
+              >30 de 31 tareas (97 %); la tabla de riesgos cerró el 09/10</span
+            >
+          </div>
+          <div class="pr-fila">
+            <b>Sprint 1</b><span class="pr-plan">08/10 – 21/10</span
+            ><span class="pr-real">08/10 – 21/10</span
+            ><span class="pr-cumple">13 de 16 tareas (81 %); las otras 3 cerraron el 22/10</span>
+          </div>
+          <div class="pr-fila desfase">
+            <b>Sprint 2</b><span class="pr-plan">22/10 – 28/10</span
+            ><span class="pr-real">22/10 – 30/10 <em>+2 días</em></span
+            ><span class="pr-cumple">21 de 44 HU al 28/10 (48 %); 31 al 30/10 (70 %)</span>
+          </div>
+          <div class="pr-fila desfase">
+            <b>Sprint 3</b><span class="pr-plan">29/10 – 04/11</span
+            ><span class="pr-real">31/10 – 06/11 <em>+2 días</em></span
+            ><span class="pr-cumple"
+              >25 de 26 HU (96 %), incluidas las 13 que pasaron del Sprint 2</span
+            >
+          </div>
+          <div class="pr-fila desfase">
+            <b>Sprint 4</b><span class="pr-plan">05/11 – 11/11</span
+            ><span class="pr-real">07/11 – 13/11 <em>+2 días</em></span
+            ><span class="pr-cumple">13 de 13 cards (100 %), con cuatro integrantes</span>
+          </div>
+          <div class="pr-fila desfase">
+            <b>Cierre</b><span class="pr-plan">12/11 – 15/11</span
+            ><span class="pr-real">14/11 – 25/11 <em>+10 días</em></span
+            ><span class="pr-cumple">Entrega del 15/11; ajustes y despliegue hasta el 25/11</span>
+          </div>
+        </div>
+
+        <p class="pie">
+          Nos estiramos hasta el 25/11 con agregados que no estaban en el plan: el inicio de sesión
+          con roles, detalles estéticos y el despliegue del sistema en la web.
+        </p>
+      </section>
+
+      <!-- ===== 08 Riesgos materializados ===== -->
+      <section class="banda">
+        <div class="num">08 · Riesgos materializados</div>
+        <h2>Lo que se previó y lo que pasó</h2>
+        <p class="bajada">
+          La matriz del Sprint 0 tenía 23 riesgos. La retrospectiva del cierre revisó estos siete.
+        </p>
+
+        <div class="reglas riesgos">
+          <div class="regla">
+            <div class="cod">R01 <span class="estado si">Materializado</span></div>
+            <b>Baja disponibilidad de un responsable de módulo</b>
+            <p>En el Sprint 4, Héctor y Giuliano dejaron de participar.</p>
+            <p class="resp">
+              <strong>Respuesta:</strong> se redistribuyeron sus tareas. Se completó el alcance, con
+              más esfuerzo y más tiempo.
+            </p>
+          </div>
+          <div class="regla">
+            <div class="cod">R03 <span class="estado si">Materializado</span></div>
+            <b>Sprint 1 sobrecargado de tareas manuales y documentales</b>
+            <p>
+              Documentación y estimación, sumadas al trabajo y otras materias, atrasaron los sprints
+              siguientes.
+            </p>
+            <p class="resp">
+              <strong>Respuesta:</strong> reorganizar tareas y ajustar fechas. Se siguió, pero no
+              evitó el atraso.
+            </p>
+          </div>
+          <div class="regla">
+            <div class="cod">R04 <span class="estado parcial">Parcial</span></div>
+            <b>Atraso de Comanda (M4) bloquea Reservas, Pagos y reportes</b>
+            <p>
+              M4 se demoró en lo mínimo que necesitaban M5 y M6, por falta de tiempo; algunas tareas
+              quedaron bloqueadas.
+            </p>
+            <p class="resp">
+              <strong>Respuesta:</strong> priorizar lo mínimo de M4. Destrabó a M5 y M6, después del
+              plazo previsto.
+            </p>
+          </div>
+          <div class="regla">
+            <div class="cod">R05 <span class="estado no">No materializado</span></div>
+            <b>Pruebas de integración tardías antes del 15/11</b>
+            <p>
+              Hubo fallas de integración en el Sprint 4, como <code>mozo_id</code> en Reservas, pero
+              no la consecuencia grave: la prueba completa (S4-05) se hizo.
+            </p>
+            <p class="resp">
+              <strong>Respuesta:</strong> pruebas automatizadas y CI detectaron y corrigieron las
+              incompatibilidades.
+            </p>
+          </div>
+          <div class="regla">
+            <div class="cod">R07 <span class="estado si">Materializado</span></div>
+            <b>Código y pantallas inconsistentes entre módulos</b>
+            <p>
+              El trabajo repartido entre personas, herramientas y agentes de IA obligó a rehacer
+              pantallas en la integración.
+            </p>
+            <p class="resp">
+              <strong>Respuesta:</strong> estándares, componentes comunes y <code>AGENTS.md</code>.
+              Unificaron el sistema, pero no evitaron el retrabajo.
+            </p>
+          </div>
+          <div class="regla">
+            <div class="cod">R09 <span class="estado si">Materializado</span></div>
+            <b>Cambio de atributos en clases compartidas después del diagrama</b>
+            <p>
+              Ocurrió con <code>mozo_id</code> en la Comanda, con impacto menor: sin retrabajo
+              considerable.
+            </p>
+            <p class="resp">
+              <strong>Respuesta:</strong> los módulos afectados adaptaron el contrato.
+            </p>
+          </div>
+          <div class="regla">
+            <div class="cod">R16 <span class="estado no">No materializado</span></div>
+            <b>Entornos locales distintos entre integrantes</b>
+            <p>No hubo problemas relevantes entre las computadoras del equipo.</p>
+            <p class="resp">
+              <strong>Respuesta:</strong> Docker y una configuración compartida del proyecto.
+            </p>
+          </div>
+        </div>
+      </section>
+
+      <!-- ===== 09 En números ===== -->
+      <section class="banda alt">
+        <div class="num">09 · El proyecto en números</div>
+        <h2>Medido, no estimado</h2>
+        <p class="bajada">Datos del repositorio y de la CI.</p>
+
+        <div class="cifras c4">
+          <div class="cifra">
+            <b>440</b><span>Commits</span><small>en <code>main</code></small>
+          </div>
+          <div class="cifra">
+            <b>82</b><span>Pull requests</span
+            ><small>integrados, 78 hacia <code>develop</code></small>
+          </div>
+          <div class="cifra">
+            <b>64</b><span>Historias de usuario</span><small>en 25 épicas</small>
+          </div>
+          <div class="cifra">
+            <b>99</b><span>Endpoints REST</span><small>en <code>/api/v1</code></small>
+          </div>
+          <div class="cifra">
+            <b>21</b><span>Tablas</span><small>con migraciones de Alembic</small>
+          </div>
+          <div class="cifra"><b>40</b><span>Cambios SDD</span><small>en OpenSpec</small></div>
+          <div class="cifra">
+            <b>3.051</b><span>Pruebas backend</span><small>cobertura 98,5 % (mínimo 70 %)</small>
+          </div>
+          <div class="cifra">
+            <b>1.932</b><span>Pruebas frontend</span><small>cobertura 91,1 % (mínimo 60 %)</small>
+          </div>
+        </div>
       </section>
 
       <!-- ===== Cierre ===== -->
@@ -1619,27 +1902,54 @@
         <h2>Ahora, el sistema funcionando</h2>
 
         <div class="cierre-grid">
-          <div class="qr">
-            <!-- QR generado con QRCodeSVG (qrcode.react) y renderToStaticMarkup: node qr.mjs "https://gestion-restaurante-g3.unpsjb.workers.dev/carta" -->
-            <div class="marco">
-              <svg
-                role="img"
-                aria-label="Código QR de la carta pública"
-                height="152"
-                width="152"
-                viewBox="0 0 37 37"
-                role="img"
+          <div class="qrs">
+            <div class="qr">
+              <!-- QR generado con QRCodeSVG (qrcode.react) y renderToStaticMarkup: node qr.mjs "https://gestion-restaurante-g3.unpsjb.workers.dev/carta" -->
+              <div class="marco">
+                <svg
+                  role="img"
+                  aria-label="Código QR de la carta pública"
+                  height="152"
+                  width="152"
+                  viewBox="0 0 37 37"
+                  role="img"
+                >
+                  <title>https://gestion-restaurante-g3.unpsjb.workers.dev/carta</title>
+                  <path fill="#ffffff" d="M0,0 h37v37H0z" shape-rendering="crispEdges"></path>
+                  <path
+                    fill="#003368"
+                    d="M2 2h7v1H2zM10 2h4v1H10zM15 2h1v1H15zM17 2h1v1H17zM25 2h1v1H25zM28,2 h7v1H28zM2 3h1v1H2zM8 3h1v1H8zM15 3h2v1H15zM18 3h4v1H18zM23 3h1v1H23zM28 3h1v1H28zM34,3 h1v1H34zM2 4h1v1H2zM4 4h3v1H4zM8 4h1v1H8zM11 4h1v1H11zM14 4h1v1H14zM16 4h1v1H16zM19 4h1v1H19zM23 4h1v1H23zM25 4h1v1H25zM28 4h1v1H28zM30 4h3v1H30zM34,4 h1v1H34zM2 5h1v1H2zM4 5h3v1H4zM8 5h1v1H8zM10 5h1v1H10zM17 5h2v1H17zM20 5h1v1H20zM22 5h1v1H22zM24 5h1v1H24zM26 5h1v1H26zM28 5h1v1H28zM30 5h3v1H30zM34,5 h1v1H34zM2 6h1v1H2zM4 6h3v1H4zM8 6h1v1H8zM10 6h1v1H10zM12 6h2v1H12zM15 6h1v1H15zM18 6h1v1H18zM23 6h1v1H23zM25 6h1v1H25zM28 6h1v1H28zM30 6h3v1H30zM34,6 h1v1H34zM2 7h1v1H2zM8 7h1v1H8zM10 7h1v1H10zM12 7h3v1H12zM16 7h2v1H16zM21 7h1v1H21zM23 7h2v1H23zM26 7h1v1H26zM28 7h1v1H28zM34,7 h1v1H34zM2 8h7v1H2zM10 8h1v1H10zM12 8h1v1H12zM14 8h1v1H14zM16 8h1v1H16zM18 8h1v1H18zM20 8h1v1H20zM22 8h1v1H22zM24 8h1v1H24zM26 8h1v1H26zM28,8 h7v1H28zM10 9h4v1H10zM16 9h1v1H16zM19 9h2v1H19zM23 9h1v1H23zM2 10h1v1H2zM6 10h1v1H6zM8 10h3v1H8zM13 10h1v1H13zM16 10h2v1H16zM19 10h1v1H19zM21 10h4v1H21zM26 10h6v1H26zM34,10 h1v1H34zM2 11h2v1H2zM5 11h3v1H5zM9 11h4v1H9zM14 11h1v1H14zM16 11h3v1H16zM23 11h1v1H23zM25 11h1v1H25zM27 11h1v1H27zM31 11h2v1H31zM2 12h1v1H2zM4 12h2v1H4zM8 12h1v1H8zM11 12h1v1H11zM14 12h4v1H14zM19 12h2v1H19zM25 12h1v1H25zM27 12h1v1H27zM31 12h1v1H31zM33 12h1v1H33zM2 13h2v1H2zM5 13h1v1H5zM7 13h1v1H7zM9 13h1v1H9zM12 13h2v1H12zM15 13h1v1H15zM17 13h1v1H17zM19 13h1v1H19zM22 13h7v1H22zM34,13 h1v1H34zM3 14h3v1H3zM8 14h1v1H8zM11 14h2v1H11zM15 14h1v1H15zM17 14h3v1H17zM21 14h4v1H21zM28 14h4v1H28zM3 15h1v1H3zM6 15h1v1H6zM9 15h4v1H9zM14 15h1v1H14zM16 15h1v1H16zM20 15h1v1H20zM23 15h1v1H23zM25 15h1v1H25zM27 15h1v1H27zM29 15h1v1H29zM32 15h1v1H32zM5 16h1v1H5zM8 16h1v1H8zM12 16h6v1H12zM22 16h1v1H22zM25 16h5v1H25zM31 16h1v1H31zM33 16h1v1H33zM2 17h3v1H2zM7 17h1v1H7zM11 17h2v1H11zM15 17h5v1H15zM21 17h1v1H21zM23 17h6v1H23zM2 18h1v1H2zM4 18h2v1H4zM8 18h2v1H8zM11 18h1v1H11zM14 18h3v1H14zM19 18h1v1H19zM21 18h1v1H21zM23 18h1v1H23zM28 18h1v1H28zM30 18h2v1H30zM33 18h1v1H33zM2 19h1v1H2zM4 19h1v1H4zM7 19h1v1H7zM10 19h1v1H10zM17 19h1v1H17zM20 19h1v1H20zM25 19h1v1H25zM27 19h1v1H27zM31 19h3v1H31zM5 20h1v1H5zM7 20h2v1H7zM10 20h2v1H10zM14 20h4v1H14zM19 20h1v1H19zM22 20h2v1H22zM25 20h5v1H25zM31 20h1v1H31zM33 20h1v1H33zM2 21h6v1H2zM12 21h3v1H12zM16 21h2v1H16zM19 21h3v1H19zM23 21h2v1H23zM27 21h3v1H27zM33 21h1v1H33zM4 22h2v1H4zM8 22h3v1H8zM20 22h5v1H20zM26 22h1v1H26zM28 22h1v1H28zM30 22h2v1H30zM34,22 h1v1H34zM2 23h1v1H2zM4 23h3v1H4zM9 23h3v1H9zM13 23h2v1H13zM18 23h1v1H18zM20 23h1v1H20zM23 23h1v1H23zM25 23h1v1H25zM32 23h2v1H32zM5 24h2v1H5zM8 24h1v1H8zM10 24h4v1H10zM18 24h2v1H18zM22 24h2v1H22zM25 24h3v1H25zM29 24h1v1H29zM32 24h2v1H32zM4 25h2v1H4zM9 25h2v1H9zM13 25h3v1H13zM19 25h5v1H19zM27 25h4v1H27zM33,25 h2v1H33zM2 26h3v1H2zM7 26h2v1H7zM10 26h1v1H10zM12 26h1v1H12zM15 26h3v1H15zM19 26h1v1H19zM23 26h8v1H23zM34,26 h1v1H34zM10 27h2v1H10zM14 27h1v1H14zM17 27h4v1H17zM24 27h3v1H24zM30 27h1v1H30zM32 27h1v1H32zM2 28h7v1H2zM10 28h1v1H10zM12 28h2v1H12zM15 28h1v1H15zM17 28h2v1H17zM20 28h1v1H20zM22 28h2v1H22zM26 28h1v1H26zM28 28h1v1H28zM30 28h2v1H30zM33 28h1v1H33zM2 29h1v1H2zM8 29h1v1H8zM11 29h1v1H11zM15 29h3v1H15zM22 29h2v1H22zM26 29h1v1H26zM30 29h1v1H30zM34,29 h1v1H34zM2 30h1v1H2zM4 30h3v1H4zM8 30h1v1H8zM10 30h1v1H10zM12 30h1v1H12zM14 30h2v1H14zM18 30h1v1H18zM21 30h4v1H21zM26 30h6v1H26zM2 31h1v1H2zM4 31h3v1H4zM8 31h1v1H8zM11 31h2v1H11zM15 31h1v1H15zM19 31h2v1H19zM22 31h1v1H22zM24 31h3v1H24zM28 31h3v1H28zM2 32h1v1H2zM4 32h3v1H4zM8 32h1v1H8zM11 32h2v1H11zM14 32h1v1H14zM17 32h1v1H17zM20 32h1v1H20zM24 32h1v1H24zM28 32h5v1H28zM2 33h1v1H2zM8 33h1v1H8zM11 33h2v1H11zM15 33h5v1H15zM21 33h6v1H21zM2 34h7v1H2zM10 34h1v1H10zM12 34h1v1H12zM14 34h2v1H14zM18 34h2v1H18zM21 34h7v1H21zM34,34 h1v1H34z"
+                    shape-rendering="crispEdges"
+                  ></path>
+                </svg>
+              </div>
+              <span class="qr-titulo">Carta</span>
+              <span class="ruta"
+                >gestion-restaurante-g3<wbr />.unpsjb.workers.dev<wbr />/carta</span
               >
-                <title>https://gestion-restaurante-g3.unpsjb.workers.dev/carta</title>
-                <path fill="#ffffff" d="M0,0 h37v37H0z" shape-rendering="crispEdges"></path>
-                <path
-                  fill="#003368"
-                  d="M2 2h7v1H2zM10 2h4v1H10zM15 2h1v1H15zM17 2h1v1H17zM25 2h1v1H25zM28,2 h7v1H28zM2 3h1v1H2zM8 3h1v1H8zM15 3h2v1H15zM18 3h4v1H18zM23 3h1v1H23zM28 3h1v1H28zM34,3 h1v1H34zM2 4h1v1H2zM4 4h3v1H4zM8 4h1v1H8zM11 4h1v1H11zM14 4h1v1H14zM16 4h1v1H16zM19 4h1v1H19zM23 4h1v1H23zM25 4h1v1H25zM28 4h1v1H28zM30 4h3v1H30zM34,4 h1v1H34zM2 5h1v1H2zM4 5h3v1H4zM8 5h1v1H8zM10 5h1v1H10zM17 5h2v1H17zM20 5h1v1H20zM22 5h1v1H22zM24 5h1v1H24zM26 5h1v1H26zM28 5h1v1H28zM30 5h3v1H30zM34,5 h1v1H34zM2 6h1v1H2zM4 6h3v1H4zM8 6h1v1H8zM10 6h1v1H10zM12 6h2v1H12zM15 6h1v1H15zM18 6h1v1H18zM23 6h1v1H23zM25 6h1v1H25zM28 6h1v1H28zM30 6h3v1H30zM34,6 h1v1H34zM2 7h1v1H2zM8 7h1v1H8zM10 7h1v1H10zM12 7h3v1H12zM16 7h2v1H16zM21 7h1v1H21zM23 7h2v1H23zM26 7h1v1H26zM28 7h1v1H28zM34,7 h1v1H34zM2 8h7v1H2zM10 8h1v1H10zM12 8h1v1H12zM14 8h1v1H14zM16 8h1v1H16zM18 8h1v1H18zM20 8h1v1H20zM22 8h1v1H22zM24 8h1v1H24zM26 8h1v1H26zM28,8 h7v1H28zM10 9h4v1H10zM16 9h1v1H16zM19 9h2v1H19zM23 9h1v1H23zM2 10h1v1H2zM6 10h1v1H6zM8 10h3v1H8zM13 10h1v1H13zM16 10h2v1H16zM19 10h1v1H19zM21 10h4v1H21zM26 10h6v1H26zM34,10 h1v1H34zM2 11h2v1H2zM5 11h3v1H5zM9 11h4v1H9zM14 11h1v1H14zM16 11h3v1H16zM23 11h1v1H23zM25 11h1v1H25zM27 11h1v1H27zM31 11h2v1H31zM2 12h1v1H2zM4 12h2v1H4zM8 12h1v1H8zM11 12h1v1H11zM14 12h4v1H14zM19 12h2v1H19zM25 12h1v1H25zM27 12h1v1H27zM31 12h1v1H31zM33 12h1v1H33zM2 13h2v1H2zM5 13h1v1H5zM7 13h1v1H7zM9 13h1v1H9zM12 13h2v1H12zM15 13h1v1H15zM17 13h1v1H17zM19 13h1v1H19zM22 13h7v1H22zM34,13 h1v1H34zM3 14h3v1H3zM8 14h1v1H8zM11 14h2v1H11zM15 14h1v1H15zM17 14h3v1H17zM21 14h4v1H21zM28 14h4v1H28zM3 15h1v1H3zM6 15h1v1H6zM9 15h4v1H9zM14 15h1v1H14zM16 15h1v1H16zM20 15h1v1H20zM23 15h1v1H23zM25 15h1v1H25zM27 15h1v1H27zM29 15h1v1H29zM32 15h1v1H32zM5 16h1v1H5zM8 16h1v1H8zM12 16h6v1H12zM22 16h1v1H22zM25 16h5v1H25zM31 16h1v1H31zM33 16h1v1H33zM2 17h3v1H2zM7 17h1v1H7zM11 17h2v1H11zM15 17h5v1H15zM21 17h1v1H21zM23 17h6v1H23zM2 18h1v1H2zM4 18h2v1H4zM8 18h2v1H8zM11 18h1v1H11zM14 18h3v1H14zM19 18h1v1H19zM21 18h1v1H21zM23 18h1v1H23zM28 18h1v1H28zM30 18h2v1H30zM33 18h1v1H33zM2 19h1v1H2zM4 19h1v1H4zM7 19h1v1H7zM10 19h1v1H10zM17 19h1v1H17zM20 19h1v1H20zM25 19h1v1H25zM27 19h1v1H27zM31 19h3v1H31zM5 20h1v1H5zM7 20h2v1H7zM10 20h2v1H10zM14 20h4v1H14zM19 20h1v1H19zM22 20h2v1H22zM25 20h5v1H25zM31 20h1v1H31zM33 20h1v1H33zM2 21h6v1H2zM12 21h3v1H12zM16 21h2v1H16zM19 21h3v1H19zM23 21h2v1H23zM27 21h3v1H27zM33 21h1v1H33zM4 22h2v1H4zM8 22h3v1H8zM20 22h5v1H20zM26 22h1v1H26zM28 22h1v1H28zM30 22h2v1H30zM34,22 h1v1H34zM2 23h1v1H2zM4 23h3v1H4zM9 23h3v1H9zM13 23h2v1H13zM18 23h1v1H18zM20 23h1v1H20zM23 23h1v1H23zM25 23h1v1H25zM32 23h2v1H32zM5 24h2v1H5zM8 24h1v1H8zM10 24h4v1H10zM18 24h2v1H18zM22 24h2v1H22zM25 24h3v1H25zM29 24h1v1H29zM32 24h2v1H32zM4 25h2v1H4zM9 25h2v1H9zM13 25h3v1H13zM19 25h5v1H19zM27 25h4v1H27zM33,25 h2v1H33zM2 26h3v1H2zM7 26h2v1H7zM10 26h1v1H10zM12 26h1v1H12zM15 26h3v1H15zM19 26h1v1H19zM23 26h8v1H23zM34,26 h1v1H34zM10 27h2v1H10zM14 27h1v1H14zM17 27h4v1H17zM24 27h3v1H24zM30 27h1v1H30zM32 27h1v1H32zM2 28h7v1H2zM10 28h1v1H10zM12 28h2v1H12zM15 28h1v1H15zM17 28h2v1H17zM20 28h1v1H20zM22 28h2v1H22zM26 28h1v1H26zM28 28h1v1H28zM30 28h2v1H30zM33 28h1v1H33zM2 29h1v1H2zM8 29h1v1H8zM11 29h1v1H11zM15 29h3v1H15zM22 29h2v1H22zM26 29h1v1H26zM30 29h1v1H30zM34,29 h1v1H34zM2 30h1v1H2zM4 30h3v1H4zM8 30h1v1H8zM10 30h1v1H10zM12 30h1v1H12zM14 30h2v1H14zM18 30h1v1H18zM21 30h4v1H21zM26 30h6v1H26zM2 31h1v1H2zM4 31h3v1H4zM8 31h1v1H8zM11 31h2v1H11zM15 31h1v1H15zM19 31h2v1H19zM22 31h1v1H22zM24 31h3v1H24zM28 31h3v1H28zM2 32h1v1H2zM4 32h3v1H4zM8 32h1v1H8zM11 32h2v1H11zM14 32h1v1H14zM17 32h1v1H17zM20 32h1v1H20zM24 32h1v1H24zM28 32h5v1H28zM2 33h1v1H2zM8 33h1v1H8zM11 33h2v1H11zM15 33h5v1H15zM21 33h6v1H21zM2 34h7v1H2zM10 34h1v1H10zM12 34h1v1H12zM14 34h2v1H14zM18 34h2v1H18zM21 34h7v1H21zM34,34 h1v1H34z"
-                  shape-rendering="crispEdges"
-                ></path>
-              </svg>
             </div>
-            <span class="ruta">gestion-restaurante-g3.unpsjb.workers.dev/carta</span>
+            <div class="qr">
+              <!-- QR generado con QRCodeSVG (qrcode.react) y renderToStaticMarkup: node qr.mjs "https://gestion-restaurante-g3.unpsjb.workers.dev/" -->
+              <div class="marco">
+                <svg
+                  aria-label="Código QR de acceso al sistema"
+                  height="152"
+                  width="152"
+                  viewBox="0 0 37 37"
+                  role="img"
+                >
+                  <title>https://gestion-restaurante-g3.unpsjb.workers.dev/</title>
+                  <path fill="#ffffff" d="M0,0 h37v37H0z" shape-rendering="crispEdges"></path>
+                  <path
+                    fill="#003368"
+                    d="M2 2h7v1H2zM11 2h1v1H11zM14 2h3v1H14zM19 2h1v1H19zM21 2h3v1H21zM25 2h1v1H25zM28,2 h7v1H28zM2 3h1v1H2zM8 3h1v1H8zM12 3h2v1H12zM15 3h5v1H15zM22 3h1v1H22zM28 3h1v1H28zM34,3 h1v1H34zM2 4h1v1H2zM4 4h3v1H4zM8 4h1v1H8zM10 4h1v1H10zM12 4h2v1H12zM15 4h1v1H15zM18 4h3v1H18zM23 4h2v1H23zM26 4h1v1H26zM28 4h1v1H28zM30 4h3v1H30zM34,4 h1v1H34zM2 5h1v1H2zM4 5h3v1H4zM8 5h1v1H8zM10 5h4v1H10zM16 5h3v1H16zM22 5h1v1H22zM25 5h1v1H25zM28 5h1v1H28zM30 5h3v1H30zM34,5 h1v1H34zM2 6h1v1H2zM4 6h3v1H4zM8 6h1v1H8zM10 6h4v1H10zM17 6h1v1H17zM20 6h1v1H20zM25 6h1v1H25zM28 6h1v1H28zM30 6h3v1H30zM34,6 h1v1H34zM2 7h1v1H2zM8 7h1v1H8zM10 7h2v1H10zM15 7h1v1H15zM17 7h2v1H17zM22 7h1v1H22zM24 7h1v1H24zM26 7h1v1H26zM28 7h1v1H28zM34,7 h1v1H34zM2 8h7v1H2zM10 8h1v1H10zM12 8h1v1H12zM14 8h1v1H14zM16 8h1v1H16zM18 8h1v1H18zM20 8h1v1H20zM22 8h1v1H22zM24 8h1v1H24zM26 8h1v1H26zM28,8 h7v1H28zM10 9h1v1H10zM12 9h3v1H12zM16 9h2v1H16zM23 9h4v1H23zM2 10h1v1H2zM4 10h5v1H4zM11 10h1v1H11zM14 10h2v1H14zM17 10h1v1H17zM19 10h1v1H19zM24 10h1v1H24zM26 10h1v1H26zM28 10h5v1H28zM3 11h1v1H3zM5 11h3v1H5zM9 11h2v1H9zM13 11h1v1H13zM18 11h1v1H18zM21 11h2v1H21zM25 11h1v1H25zM28 11h2v1H28zM31,11 h4v1H31zM6 12h1v1H6zM8 12h2v1H8zM11 12h1v1H11zM14 12h1v1H14zM17 12h2v1H17zM20 12h1v1H20zM24 12h1v1H24zM26 12h2v1H26zM30 12h1v1H30zM32 12h2v1H32zM2 13h1v1H2zM4 13h1v1H4zM6 13h2v1H6zM9 13h1v1H9zM11 13h3v1H11zM16 13h3v1H16zM22 13h2v1H22zM27 13h2v1H27zM30 13h3v1H30zM34,13 h1v1H34zM3 14h1v1H3zM5 14h1v1H5zM8 14h1v1H8zM10 14h2v1H10zM20 14h1v1H20zM24 14h1v1H24zM27 14h1v1H27zM30 14h2v1H30zM33,14 h2v1H33zM2 15h2v1H2zM6 15h1v1H6zM11 15h1v1H11zM14 15h5v1H14zM22 15h1v1H22zM25 15h1v1H25zM28 15h1v1H28zM32,15 h3v1H32zM2 16h2v1H2zM5 16h1v1H5zM8 16h6v1H8zM15 16h1v1H15zM19 16h3v1H19zM24 16h1v1H24zM27 16h4v1H27zM32 16h2v1H32zM3 17h2v1H3zM7 17h1v1H7zM14 17h2v1H14zM18 17h1v1H18zM20 17h4v1H20zM27 17h2v1H27zM30 17h3v1H30zM4 18h1v1H4zM8 18h1v1H8zM12 18h5v1H12zM19 18h1v1H19zM21 18h2v1H21zM27 18h1v1H27zM29 18h3v1H29zM34,18 h1v1H34zM2 19h3v1H2zM6 19h1v1H6zM10 19h4v1H10zM16 19h1v1H16zM19 19h5v1H19zM25 19h1v1H25zM28 19h2v1H28zM31 19h2v1H31zM34,19 h1v1H34zM4 20h2v1H4zM7 20h5v1H7zM13 20h2v1H13zM16 20h4v1H16zM22 20h3v1H22zM27 20h4v1H27zM32 20h2v1H32zM3 21h1v1H3zM5 21h3v1H5zM11 21h2v1H11zM14 21h1v1H14zM16 21h6v1H16zM23 21h1v1H23zM25 21h9v1H25zM2 22h2v1H2zM5 22h1v1H5zM8 22h2v1H8zM13 22h1v1H13zM15 22h1v1H15zM17 22h2v1H17zM24 22h1v1H24zM26 22h2v1H26zM29 22h3v1H29zM33 22h1v1H33zM2 23h1v1H2zM7 23h1v1H7zM9 23h1v1H9zM12 23h1v1H12zM14 23h2v1H14zM17 23h1v1H17zM20 23h1v1H20zM25 23h1v1H25zM27 23h3v1H27zM32 23h1v1H32zM34,23 h1v1H34zM2 24h1v1H2zM8 24h6v1H8zM15 24h1v1H15zM17 24h2v1H17zM20 24h1v1H20zM22 24h3v1H22zM27 24h1v1H27zM29 24h3v1H29zM33 24h1v1H33zM2 25h1v1H2zM6 25h2v1H6zM10 25h1v1H10zM13 25h1v1H13zM17 25h1v1H17zM21 25h9v1H21zM31 25h2v1H31zM34,25 h1v1H34zM2 26h1v1H2zM5 26h1v1H5zM7 26h2v1H7zM12 26h3v1H12zM16 26h2v1H16zM19 26h1v1H19zM21 26h2v1H21zM24 26h7v1H24zM10 27h2v1H10zM13 27h2v1H13zM18 27h1v1H18zM20 27h7v1H20zM30 27h1v1H30zM32,27 h3v1H32zM2 28h7v1H2zM15 28h3v1H15zM20 28h1v1H20zM22 28h5v1H22zM28 28h1v1H28zM30 28h1v1H30zM32 28h2v1H32zM2 29h1v1H2zM8 29h1v1H8zM10 29h2v1H10zM13 29h1v1H13zM15 29h1v1H15zM17 29h2v1H17zM22 29h5v1H22zM30 29h3v1H30zM34,29 h1v1H34zM2 30h1v1H2zM4 30h3v1H4zM8 30h1v1H8zM10 30h1v1H10zM12 30h2v1H12zM17 30h1v1H17zM20 30h1v1H20zM24 30h1v1H24zM26 30h6v1H26zM33,30 h2v1H33zM2 31h1v1H2zM4 31h3v1H4zM8 31h1v1H8zM10 31h1v1H10zM13 31h1v1H13zM15 31h5v1H15zM21 31h1v1H21zM23 31h5v1H23zM30 31h1v1H30zM33,31 h2v1H33zM2 32h1v1H2zM4 32h3v1H4zM8 32h1v1H8zM10 32h1v1H10zM13 32h3v1H13zM19 32h1v1H19zM25 32h2v1H25zM28 32h2v1H28zM2 33h1v1H2zM8 33h1v1H8zM12 33h1v1H12zM14 33h1v1H14zM16 33h1v1H16zM18 33h1v1H18zM20 33h4v1H20zM30 33h3v1H30zM2 34h7v1H2zM10 34h1v1H10zM12 34h2v1H12zM16 34h1v1H16zM18 34h2v1H18zM24 34h3v1H24zM28 34h2v1H28zM33 34h1v1H33z"
+                    shape-rendering="crispEdges"
+                  ></path>
+                </svg>
+              </div>
+              <span class="qr-titulo">Acceso al sistema</span>
+              <span class="ruta">gestion-restaurante-g3<wbr />.unpsjb.workers.dev</span>
+            </div>
           </div>
           <div class="cierre-texto">
             <p>
