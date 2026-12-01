@@ -389,10 +389,10 @@ it('una línea entregada por completo deshabilita los controles de listo', async
   }
 });
 
-it('el chef ve los controles de listo, no los de entrega, y el título Detalle', async () => {
+it('el chef ve los controles de listo, no los de entrega, y el título Entregas', async () => {
   cargar(comanda([linea(1, 10, 2)]));
   await abrir(false, true);
-  expect(screen.getByRole('dialog', { name: /Detalle de la comanda #3/ })).toBeInTheDocument();
+  expect(screen.getByRole('dialog', { name: /Entregas de la comanda #3/ })).toBeInTheDocument();
   expect(boton('Marcar una unidad lista de Producto #11')).toBeEnabled();
   expect(boton('Marcar todo listo de Producto #11')).toBeEnabled();
   expect(screen.queryByRole('button', { name: /Sumar|Restar|Entregar todo/ })).toBeNull();

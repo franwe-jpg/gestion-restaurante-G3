@@ -30,6 +30,10 @@ export function useComandas() {
     setCargando(true);
     setRevision((n) => n + 1);
   }
+  /** Vuelve a pedir la página sin el indicador de carga: la tabla no parpadea. */
+  function actualizar() {
+    setRevision((n) => n + 1);
+  }
   return {
     pagina,
     error,
@@ -37,6 +41,7 @@ export function useComandas() {
     hayFiltros: filtro.mesa_id !== undefined || filtro.estado !== undefined,
     filtrar,
     recargar,
+    actualizar,
     cambiarPagina: (offset: number) => filtrar({ ...filtro, offset }),
   };
 }

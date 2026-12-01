@@ -26,10 +26,13 @@ from app.shared.paginacion import ParametrosPaginacion
 
 
 class ComandaListado(ComandaResumen):
-    """Fila del listado de comandas: suma el número de la mesa (M3) y si ya se facturó (M6)."""
+    """Fila del listado: número de mesa (M3), si ya se facturó (M6) y el avance de las unidades."""
 
     mesa_numero: int | None = None
     facturada: bool = False
+    unidades_total: int = 0
+    unidades_listas: int = 0
+    unidades_entregadas: int = 0
 
 
 class DetallePendiente(DetalleComandaCrear):

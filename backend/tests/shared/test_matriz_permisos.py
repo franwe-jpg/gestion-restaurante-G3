@@ -97,7 +97,7 @@ _filas(
     ["/comandas/1", "/comandas/1/mozo", "/comandas/1/detalles/1/entrega", "/clientes/1"],
     ENCARGADO_Y_MOZO,
 )
-_filas("PUT", ["/comandas/1/detalles/1/listo"], TODOS)
+_filas("PUT", ["/comandas/1/detalles/1/listo"], {E, C})
 _filas("GET", ["/clientes"], ENCARGADO_Y_MOZO)
 # M5 Reservas
 _filas("GET", ["/reservas", "/reservas/1", "/reservas/mesas-disponibles"], TODOS)

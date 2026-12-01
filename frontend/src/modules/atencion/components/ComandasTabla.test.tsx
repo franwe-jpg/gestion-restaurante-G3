@@ -14,6 +14,9 @@ const props = {
         mozo_id: 31,
         estado: 'ABIERTA' as const,
         fecha_hora: '2026-11-11T12:00:00Z',
+        unidades_total: 5,
+        unidades_listas: 3,
+        unidades_entregadas: 1,
       },
       {
         id: 4,
@@ -51,6 +54,8 @@ const props = {
   ocupado: false,
   puedeOperar: true,
   puedeFacturar: true,
+  verListos: true,
+  verEntregados: true,
   onCerrar: () => undefined,
   onEntregas: () => undefined,
   onModificar: () => undefined,
@@ -118,9 +123,8 @@ it('la columna «Factura» informa Facturada o Sin facturar solo en las CERRADA'
   expect(
     within(screen.getByRole('row', { name: /Comanda #3/ })).getByText('—'),
   ).toBeInTheDocument();
-  expect(
-    within(screen.getByRole('row', { name: /Comanda #6/ })).getByText('—'),
-  ).toBeInTheDocument();
+  // La ANULADA no tiene factura ni avance: las dos celdas muestran «—».
+  expect(within(screen.getByRole('row', { name: /Comanda #6/ })).getAllByText('—')).toHaveLength(2);
 });
 
 it('ABIERTA: «Entregas» y «Cerrar»; CERRADA: «Ver detalle» y «Cobrar»; ANULADA: solo «Ver detalle»', () => {
@@ -183,4 +187,45 @@ it('presenta las acciones secundarias como iconos con title y aria-label', () =>
     'Cambiar mozo',
   );
   expect(screen.queryByRole('button', { name: /Facturar comanda/ })).toBeNull();
+});
+
+it('el encargado ve en «Avance» lo listo sobre lo pedido y lo entregado sobre lo listo', () => {
+  render(<ComandasTabla {...props} />);
+
+  const fila = screen.getByRole('row', { name: /Comanda #3/ });
+  expect(within(fila).getByText('3/5 listos')).toBeInTheDocument();
+  expect(within(fila).getByText('1/3 entregados')).toBeInTheDocument();
+  expect(screen.getByRole('columnheader', { name: 'Avance' })).toBeInTheDocument();
+});
+
+it('el chef ve solo lo listo y el mozo solo lo entregado', () => {
+  const { unmount } = render(<ComandasTabla {...props} verEntregados={false} />);
+  const delChef = screen.getByRole('row', { name: /Comanda #3/ });
+  expect(within(delChef).getByText('3/5 listos')).toBeInTheDocument();
+  expect(within(delChef).queryByText(/entregados/)).toBeNull();
+  unmount();
+
+  render(<ComandasTabla {...props} verListos={false} />);
+  const delMozo = screen.getByRole('row', { name: /Comanda #3/ });
+  expect(within(delMozo).getByText('1/3 entregados')).toBeInTheDocument();
+  expect(within(delMozo).queryByText(/listos/)).toBeNull();
+});
+
+it('una comanda anulada o sin unidades informadas no muestra avance', () => {
+  render(<ComandasTabla {...props} />);
+
+  for (const id of [4, 6]) {
+    const fila = screen.getByRole('row', { name: new RegExp(`Comanda #${id}`) });
+    expect(within(fila).queryByText(/listos|entregados/)).toBeNull();
+  }
+});
+
+it('el chef abre «Entregas» en una ABIERTA y «Ver detalle» en las demás', () => {
+  render(
+    <ComandasTabla {...props} puedeOperar={false} puedeFacturar={false} verEntregados={false} />,
+  );
+
+  expect(screen.getByRole('button', { name: 'Entregas de la comanda #3' })).toBeInTheDocument();
+  expect(screen.getByRole('button', { name: 'Ver detalle de la comanda #4' })).toBeInTheDocument();
+  expect(screen.queryByRole('button', { name: 'Cerrar comanda #3' })).toBeNull();
 });

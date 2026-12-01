@@ -45,7 +45,6 @@ export const PERMISOS_POR_ROL: Record<Rol, readonly Permiso[]> = {
     'SALON_VER',
     'COMANDAS_VER',
     'COMANDAS_OPERAR',
-    'COMANDAS_MARCAR_LISTO',
     'CLIENTES_GESTIONAR',
     'RESERVAS_VER',
     'RESERVAS_OPERAR',
