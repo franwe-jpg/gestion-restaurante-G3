@@ -33,7 +33,6 @@ PERMISOS_POR_ROL: dict[Rol, frozenset[Permiso]] = {
             Permiso.SALON_VER,
             Permiso.COMANDAS_VER,
             Permiso.COMANDAS_OPERAR,
-            Permiso.COMANDAS_MARCAR_LISTO,
             Permiso.CLIENTES_GESTIONAR,
             Permiso.RESERVAS_VER,
             Permiso.RESERVAS_OPERAR,

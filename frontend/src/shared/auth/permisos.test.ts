@@ -50,9 +50,10 @@ describe('permisosDe', () => {
     expect(permisos.has('COMANDAS_OPERAR')).toBe(false);
   });
 
-  it('el mozo y el encargado marcan listo en cocina', () => {
-    expect(permisosDe(['MOZO']).has('COMANDAS_MARCAR_LISTO')).toBe(true);
+  it('el encargado marca listo en cocina; el mozo entrega pero no marca listo', () => {
     expect(permisosDe(['ENCARGADO']).has('COMANDAS_MARCAR_LISTO')).toBe(true);
+    expect(permisosDe(['MOZO']).has('COMANDAS_MARCAR_LISTO')).toBe(false);
+    expect(permisosDe(['MOZO']).has('COMANDAS_OPERAR')).toBe(true);
   });
 
   it('un usuario con dos roles recibe la unión de sus permisos', () => {

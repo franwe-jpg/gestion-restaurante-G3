@@ -1,6 +1,11 @@
+import { ChefHat, HandPlatter } from 'lucide-react';
+import type { LucideIcon } from 'lucide-react';
+import type { ReactNode } from 'react';
+
 import { Badge } from '../../../shared/components/ui/badge';
 import { Button } from '../../../shared/components/ui/button';
 import { Dialog } from '../../../shared/components/ui/dialog';
+import { cn } from '../../../shared/lib/utils';
 import type { DetalleEntrega, EntregasComanda } from '../types';
 import { unidadesDeLinea, type UnidadesDeLinea } from './unidadesDeLinea';
 import { useCatalogoComanda } from './useCatalogoComanda';
@@ -35,13 +40,46 @@ const VARIANTE: Record<Etiqueta, 'success' | 'info' | 'warning'> = {
 
 function InsigniasDeLinea({ unidades }: { unidades: UnidadesDeLinea }) {
   return (
-    <span className="flex gap-1">
+    <span className="flex flex-wrap gap-1">
       {etiquetasDeLinea(unidades).map((etiqueta) => (
         <Badge key={etiqueta} variant={VARIANTE[etiqueta]}>
           {etiqueta}
         </Badge>
       ))}
     </span>
+  );
+}
+
+interface EtapaProps {
+  titulo: string;
+  responsable: string;
+  icono: LucideIcon;
+  progreso: string;
+  /** Hay botones: el panel se resalta para que se vea quién tiene que pulsar. */
+  activa: boolean;
+  children?: ReactNode;
+}
+
+/** Un paso de la línea (cocina o servicio): quién lo marca, cuánto va y, si corresponde, los botones. */
+function Etapa({ titulo, responsable, icono: Icono, progreso, activa, children }: EtapaProps) {
+  return (
+    <section
+      aria-label={titulo}
+      className={cn(
+        'min-w-0 space-y-2 rounded-md border p-2.5',
+        activa ? 'border-brand-border bg-brand-subtle' : 'border-slate-200 bg-slate-50',
+      )}
+    >
+      <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
+        <span className="flex items-center gap-1.5 text-sm font-medium">
+          <Icono className="h-4 w-4 shrink-0" aria-hidden="true" />
+          {titulo}
+          <span className="text-xs font-normal text-slate-500">· {responsable}</span>
+        </span>
+        <span className="text-sm tabular-nums">{progreso}</span>
+      </div>
+      {children}
+    </section>
   );
 }
 
@@ -55,27 +93,40 @@ interface FilaProps {
   onMarcarListo: (valor: number) => void;
 }
 
-function EntregaFila({
+function EntregaFila(props: FilaProps) {
+  const unidades = unidadesDeLinea(props.detalle);
+  return (
+    <li className="space-y-2 rounded-lg border border-slate-200 p-3">
+      <div className="flex flex-wrap items-start justify-between gap-2">
+        <span className="min-w-0 flex-1 break-words font-medium">{props.nombre}</span>
+        <InsigniasDeLinea unidades={unidades} />
+      </div>
+      <div className="grid gap-2 sm:grid-cols-2">
+        <EtapaCocina {...props} unidades={unidades} />
+        <EtapaServicio {...props} />
+      </div>
+    </li>
+  );
+}
+
+/** Cocina: solo quien tiene `COMANDAS_MARCAR_LISTO` (chef y encargado) ve los botones. */
+function EtapaCocina({
   detalle,
   nombre,
   bloqueado,
-  puedeEntregar,
   puedeMarcarListo,
-  onEntregar,
   onMarcarListo,
-}: FilaProps) {
+  unidades,
+}: FilaProps & { unidades: UnidadesDeLinea }) {
   const { cantidad, cantidad_entregada: entregadas } = detalle;
-  const unidades = unidadesDeLinea(detalle);
   return (
-    <li className="flex flex-wrap items-center justify-between gap-3 rounded border p-3">
-      <span className="font-medium">{nombre}</span>
-      <span>
-        Listos: {entregadas + unidades.listas} de {cantidad}
-      </span>
-      <span>
-        Entregados: {entregadas} de {cantidad}
-      </span>
-      <InsigniasDeLinea unidades={unidades} />
+    <Etapa
+      titulo="Cocina"
+      responsable="marca el chef"
+      icono={ChefHat}
+      progreso={`Listos: ${entregadas + unidades.listas} de ${cantidad}`}
+      activa={puedeMarcarListo}
+    >
       {puedeMarcarListo && (
         <BotonesDeListo
           nombre={nombre}
@@ -85,6 +136,21 @@ function EntregaFila({
           onCambiar={onMarcarListo}
         />
       )}
+    </Etapa>
+  );
+}
+
+/** Servicio: solo quien tiene `COMANDAS_OPERAR` (mozo y encargado) ve los botones. */
+function EtapaServicio({ detalle, nombre, bloqueado, puedeEntregar, onEntregar }: FilaProps) {
+  const { cantidad, cantidad_entregada: entregadas } = detalle;
+  return (
+    <Etapa
+      titulo="Servicio"
+      responsable="marca el mozo"
+      icono={HandPlatter}
+      progreso={`Entregados: ${entregadas} de ${cantidad}`}
+      activa={puedeEntregar}
+    >
       {puedeEntregar && (
         <BotonesDeEntrega
           nombre={nombre}
@@ -94,7 +160,42 @@ function EntregaFila({
           onCambiar={onEntregar}
         />
       )}
-    </li>
+    </Etapa>
+  );
+}
+
+interface Accion {
+  texto: string;
+  /** Texto accesible del botón. */
+  etiqueta: string;
+  deshabilitado: boolean;
+  valor: number;
+}
+
+/** − y + de una unidad y el botón que completa la línea; se acomodan si el ancho no alcanza. */
+function Botones({
+  acciones,
+  onCambiar,
+}: {
+  acciones: Accion[];
+  onCambiar: (valor: number) => void;
+}) {
+  return (
+    <span className="flex flex-wrap items-center gap-1.5">
+      {acciones.map(({ texto, etiqueta, deshabilitado, valor }) => (
+        <Button
+          key={texto}
+          variant="brand-outline"
+          size="sm"
+          className={texto.length === 1 ? 'w-9 px-0 text-base' : undefined}
+          aria-label={etiqueta}
+          disabled={deshabilitado}
+          onClick={() => onCambiar(valor)}
+        >
+          {texto}
+        </Button>
+      ))}
+    </span>
   );
 }
 
@@ -112,34 +213,29 @@ function BotonesDeListo({
   onCambiar: (valor: number) => void;
 }) {
   const { entregadas, listas, pendientes } = unidades;
-  return (
-    <span className="flex items-center gap-2">
-      <Button
-        variant="brand-outline"
-        aria-label={`Quitar una unidad lista de ${nombre}`}
-        disabled={bloqueado || listas === 0}
-        onClick={() => onCambiar(entregadas + listas - 1)}
-      >
-        −
-      </Button>
-      <Button
-        variant="brand-outline"
-        aria-label={`Marcar una unidad lista de ${nombre}`}
-        disabled={bloqueado || pendientes === 0}
-        onClick={() => onCambiar(entregadas + listas + 1)}
-      >
-        +
-      </Button>
-      <Button
-        variant="brand-outline"
-        aria-label={`Marcar todo listo de ${nombre}`}
-        disabled={bloqueado || pendientes === 0}
-        onClick={() => onCambiar(cantidad)}
-      >
-        Todo listo
-      </Button>
-    </span>
-  );
+  const hechas = entregadas + listas;
+  const sinPendientes = bloqueado || pendientes === 0;
+  const acciones: Accion[] = [
+    {
+      texto: '−',
+      etiqueta: `Quitar una unidad lista de ${nombre}`,
+      deshabilitado: bloqueado || listas === 0,
+      valor: hechas - 1,
+    },
+    {
+      texto: '+',
+      etiqueta: `Marcar una unidad lista de ${nombre}`,
+      deshabilitado: sinPendientes,
+      valor: hechas + 1,
+    },
+    {
+      texto: 'Todo listo',
+      etiqueta: `Marcar todo listo de ${nombre}`,
+      deshabilitado: sinPendientes,
+      valor: cantidad,
+    },
+  ];
+  return <Botones acciones={acciones} onCambiar={onCambiar} />;
 }
 
 function BotonesDeEntrega({
@@ -155,34 +251,28 @@ function BotonesDeEntrega({
   bloqueado: boolean;
   onCambiar: (valor: number) => void;
 }) {
-  return (
-    <span className="flex items-center gap-2">
-      <Button
-        variant="brand-outline"
-        aria-label={`Restar una unidad de ${nombre}`}
-        disabled={bloqueado || entregadas === 0}
-        onClick={() => onCambiar(entregadas - 1)}
-      >
-        −
-      </Button>
-      <Button
-        variant="brand-outline"
-        aria-label={`Sumar una unidad de ${nombre}`}
-        disabled={bloqueado || entregadas === cantidad}
-        onClick={() => onCambiar(entregadas + 1)}
-      >
-        +
-      </Button>
-      <Button
-        variant="brand-outline"
-        aria-label={`Entregar todo de ${nombre}`}
-        disabled={bloqueado || entregadas === cantidad}
-        onClick={() => onCambiar(cantidad)}
-      >
-        Entregar todo
-      </Button>
-    </span>
-  );
+  const completa = bloqueado || entregadas === cantidad;
+  const acciones: Accion[] = [
+    {
+      texto: '−',
+      etiqueta: `Restar una unidad de ${nombre}`,
+      deshabilitado: bloqueado || entregadas === 0,
+      valor: entregadas - 1,
+    },
+    {
+      texto: '+',
+      etiqueta: `Sumar una unidad de ${nombre}`,
+      deshabilitado: completa,
+      valor: entregadas + 1,
+    },
+    {
+      texto: 'Entregar todo',
+      etiqueta: `Entregar todo de ${nombre}`,
+      deshabilitado: completa,
+      valor: cantidad,
+    },
+  ];
+  return <Botones acciones={acciones} onCambiar={onCambiar} />;
 }
 
 function Avisos({
@@ -223,7 +313,7 @@ export function EntregasComandaDialog({ id, puedeEntregar, puedeMarcarListo, onS
     <Dialog
       open
       size="lg"
-      title={`${puedeEntregar && !soloLectura ? 'Entregas' : 'Detalle'} de la comanda #${id}`}
+      title={`${(puedeEntregar || puedeMarcarListo) && !soloLectura ? 'Entregas' : 'Detalle'} de la comanda #${id}`}
       onOpenChange={(abierto) => {
         if (!abierto) onSalir();
       }}
@@ -231,7 +321,7 @@ export function EntregasComandaDialog({ id, puedeEntregar, puedeMarcarListo, onS
       <div className="space-y-4">
         <Avisos datos={datos} error={error} puedeCambiar={puedeEntregar || puedeMarcarListo} />
         {datos && (
-          <ul className="space-y-2">
+          <ul className="max-h-[60vh] space-y-2 overflow-y-auto pr-1">
             {datos.detalles.map((detalle) => (
               <EntregaFila
                 key={detalle.id}

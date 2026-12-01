@@ -24,6 +24,10 @@ interface Props {
   puedeOperar: boolean;
   /** Sin `PAGOS_OPERAR` no se ofrece «Cobrar». */
   puedeFacturar: boolean;
+  /** Avance de cocina (x/y listos): quien marca listo (chef y encargado). */
+  verListos: boolean;
+  /** Avance del servicio (x/y entregados sobre lo listo): quien entrega (mozo y encargado). */
+  verEntregados: boolean;
   onCerrar: (id: number) => void;
   onEntregas: (id: number) => void;
   onModificar: (id: number) => void;
@@ -35,10 +39,24 @@ interface Props {
   onPagina: (offset: number) => void;
 }
 
-type AccionesDeFila = Omit<Props, 'pagina' | 'hayFiltros' | 'onPagina' | 'mozos'>;
+type AccionesDeFila = Omit<
+  Props,
+  'pagina' | 'hayFiltros' | 'onPagina' | 'mozos' | 'verListos' | 'verEntregados'
+> & { puedeMarcarListo: boolean };
+type VistaDeAvance = Pick<Props, 'verListos' | 'verEntregados'>;
+
+function columnaDeAvance(vista: VistaDeAvance): ColumnaTabla<ComandaResumen> {
+  return {
+    clave: 'avance',
+    encabezado: 'Avance',
+    className: 'whitespace-nowrap',
+    render: (comanda) => <AvanceDeComanda comanda={comanda} {...vista} />,
+  };
+}
 
 function columnasDeComandas(
   mozos: MozoSeleccionable[],
+  vista: VistaDeAvance,
   acciones: AccionesDeFila,
 ): ColumnaTabla<ComandaResumen>[] {
   return [
@@ -74,6 +92,7 @@ function columnasDeComandas(
       render: (comanda) =>
         `${formatearFecha(comanda.fecha_hora)} ${formatearHora(comanda.fecha_hora)}`,
     },
+    columnaDeAvance(vista),
     {
       clave: 'acciones',
       encabezado: <span className="sr-only">Acciones</span>,
@@ -93,6 +112,45 @@ function EstadoDeFactura({ comanda }: { comanda: ComandaResumen }) {
   ) : (
     <Badge variant="warning">Sin facturar</Badge>
   );
+}
+
+/** Chef: lo que falta preparar (listos sobre lo pedido). Mozo: lo que falta servir (entregados sobre lo listo). */
+function AvanceDeComanda({
+  comanda,
+  verListos,
+  verEntregados,
+}: VistaDeAvance & { comanda: ComandaResumen }) {
+  const { unidades_total: total = 0, unidades_listas: listas = 0 } = comanda;
+  const entregadas = comanda.unidades_entregadas ?? 0;
+  if (comanda.estado === 'ANULADA' || total === 0) {
+    return <span className="text-slate-400">—</span>;
+  }
+  return (
+    <div className="flex flex-col items-start gap-1">
+      {verListos && (
+        <Badge
+          variant={listas < total ? 'warning' : 'success'}
+          title="Listos en cocina sobre lo pedido"
+        >
+          {listas}/{total} listos
+        </Badge>
+      )}
+      {verEntregados && (
+        <Badge
+          variant={varianteDeServicio(entregadas, listas, total)}
+          title="Entregados sobre lo listo en cocina"
+        >
+          {entregadas}/{listas} entregados
+        </Badge>
+      )}
+    </div>
+  );
+}
+
+/** Hay algo listo sin servir: resalta. Todo servido: éxito. Esperando a cocina: neutro. */
+function varianteDeServicio(entregadas: number, listas: number, total: number) {
+  if (entregadas < listas) return 'info';
+  return entregadas === total ? 'success' : 'neutral';
 }
 
 function PieDeComandas({
@@ -125,11 +183,15 @@ function PieDeComandas({
 }
 
 export function ComandasTabla({ pagina, hayFiltros, onPagina, ...fila }: Props) {
-  const { mozos, ...acciones } = fila;
+  const { mozos, verListos, verEntregados, ...acciones } = fila;
   return (
     <section aria-label="Listado de comandas" className="space-y-4">
       <DataTable
-        columnas={columnasDeComandas(mozos, acciones)}
+        columnas={columnasDeComandas(
+          mozos,
+          { verListos, verEntregados },
+          { ...acciones, puedeMarcarListo: verListos },
+        )}
         filas={pagina.items}
         obtenerClave={(comanda) => comanda.id}
         vacio={<ComandasVacias pagina={pagina} hayFiltros={hayFiltros} />}
@@ -171,6 +233,8 @@ interface AccionesProps {
   ocupado: boolean;
   puedeOperar: boolean;
   puedeFacturar: boolean;
+  /** El chef no opera la comanda, pero en una ABIERTA marca listo desde «Entregas». */
+  puedeMarcarListo: boolean;
   onCerrar: (id: number) => void;
   onEntregas: (id: number) => void;
   onModificar: (id: number) => void;
@@ -245,7 +309,7 @@ function BotonCambiarMozo({
   );
 }
 
-/** Detalle de solo lectura: quien no opera, o cualquier comanda que ya no está ABIERTA. */
+/** Detalle de solo lectura: quien no entrega ni marca listo, o una comanda que ya no está ABIERTA. */
 function BotonVerDetalle({ id, onEntregas }: { id: number; onEntregas: (id: number) => void }) {
   return (
     <Button
@@ -307,10 +371,11 @@ function BotonSegundo({
 }
 
 function AccionesComanda(props: AccionesProps) {
-  const { comanda, puedeOperar, onEntregas } = props;
+  const { comanda, puedeOperar, puedeMarcarListo, onEntregas } = props;
+  const actua = puedeOperar || puedeMarcarListo;
   return (
     <div className="flex items-center justify-end gap-1 whitespace-nowrap">
-      {comanda.estado === 'ABIERTA' && puedeOperar ? (
+      {comanda.estado === 'ABIERTA' && actua ? (
         <BotonEntregas id={comanda.id} onEntregas={onEntregas} />
       ) : (
         <BotonVerDetalle id={comanda.id} onEntregas={onEntregas} />

@@ -19,7 +19,6 @@ MOZO = {
     Permiso.SALON_VER,
     Permiso.COMANDAS_VER,
     Permiso.COMANDAS_OPERAR,
-    Permiso.COMANDAS_MARCAR_LISTO,
     Permiso.CLIENTES_GESTIONAR,
     Permiso.RESERVAS_VER,
     Permiso.RESERVAS_OPERAR,
@@ -51,6 +50,13 @@ def test_el_chef_marca_listo_pero_no_opera_comandas() -> None:
 
     assert Permiso.COMANDAS_MARCAR_LISTO in permisos
     assert Permiso.COMANDAS_OPERAR not in permisos
+
+
+def test_el_mozo_entrega_pero_no_marca_listo() -> None:
+    permisos = permisos_de([Rol.MOZO])
+
+    assert Permiso.COMANDAS_OPERAR in permisos
+    assert Permiso.COMANDAS_MARCAR_LISTO not in permisos
 
 
 def test_permisos_de_mozo_y_chef_es_la_union() -> None:

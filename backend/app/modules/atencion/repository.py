@@ -169,6 +169,36 @@ def sumar_totales(db: Session, comanda_ids: list[int]) -> dict[int, Decimal]:
     return {comanda_id: Decimal(valor) for comanda_id, valor in db.execute(consulta)}
 
 
+def sumar_unidades(db: Session, comanda_ids: list[int]) -> dict[int, tuple[int, int, int]]:
+    """Unidades pedidas, listas y entregadas de cada comanda; solo lectura.
+
+    Lo entregado también cuenta como listo, igual que en `unidadesDeLinea` del frontend.
+    """
+    if not comanda_ids:
+        return {}
+    listas = case(
+        (
+            DetalleComanda.cantidad_lista < DetalleComanda.cantidad_entregada,
+            DetalleComanda.cantidad_entregada,
+        ),
+        else_=DetalleComanda.cantidad_lista,
+    )
+    consulta = (
+        select(
+            DetalleComanda.comanda_id,
+            func.sum(DetalleComanda.cantidad),
+            func.sum(listas),
+            func.sum(DetalleComanda.cantidad_entregada),
+        )
+        .where(DetalleComanda.comanda_id.in_(comanda_ids))
+        .group_by(DetalleComanda.comanda_id)
+    )
+    return {
+        comanda_id: (int(total), int(listas_), int(entregadas))
+        for comanda_id, total, listas_, entregadas in db.execute(consulta)
+    }
+
+
 def obtener_abierta_por_mesa(db: Session, mesa_id: int) -> Comanda | None:
     return db.scalar(
         select(Comanda)

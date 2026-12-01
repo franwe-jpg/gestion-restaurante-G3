@@ -87,6 +87,33 @@ def test_listar_comandas_informa_numero_de_mesa_y_si_esta_facturada(
     assert items[facturada.id]["facturada"] is True
 
 
+def test_listar_comandas_informa_unidades_pedidas_listas_y_entregadas(
+    cliente: TestClient, db: Session, comanda: Comanda, comanda_con_lineas: Comanda
+) -> None:
+    primera, segunda = comanda_con_lineas.detalles
+    primera.cantidad_lista, primera.cantidad_entregada = 2, 1
+    # Dato viejo con lista menor que lo entregado: lo entregado igual cuenta como listo.
+    segunda.cantidad_lista, segunda.cantidad_entregada = 0, 4
+    vacia = Comanda(mesa_id=1, estado=EstadoComanda.CERRADA, fecha_hora=comanda.fecha_hora)
+    db.add(vacia)
+    db.commit()
+
+    items = {i["id"]: i for i in cliente.get("/api/v1/comandas").json()["items"]}
+
+    avance = items[comanda_con_lineas.id]
+    assert (
+        avance["unidades_total"],
+        avance["unidades_listas"],
+        avance["unidades_entregadas"],
+    ) == (13, 6, 5)
+    sin_lineas = items[vacia.id]
+    assert (
+        sin_lineas["unidades_total"],
+        sin_lineas["unidades_listas"],
+        sin_lineas["unidades_entregadas"],
+    ) == (0, 0, 0)
+
+
 def test_listar_comandas_consulta_facturas_y_mesas_una_vez_por_pagina(
     db: Session, comanda: Comanda, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -1236,8 +1263,8 @@ def test_put_listo_sin_sesion_responde_401(
     assert respuesta.status_code == 401
 
 
-@pytest.mark.parametrize("rol", [Rol.CHEF, Rol.MOZO, Rol.ENCARGADO])
-def test_put_listo_chef_mozo_y_encargado_responden_200(
+@pytest.mark.parametrize("rol", [Rol.CHEF, Rol.ENCARGADO])
+def test_put_listo_chef_y_encargado_responden_200(
     cliente_con_rol: Callable[[Rol], TestClient], comanda_con_lineas: Comanda, rol: Rol
 ) -> None:
     respuesta = cliente_con_rol(rol).put(
@@ -1246,6 +1273,16 @@ def test_put_listo_chef_mozo_y_encargado_responden_200(
 
     assert respuesta.status_code == 200
     assert _linea(respuesta, comanda_con_lineas.detalles[0])["cantidad_lista"] == 2
+
+
+def test_put_listo_mozo_responde_403(
+    cliente_con_rol: Callable[[Rol], TestClient], comanda_con_lineas: Comanda
+) -> None:
+    respuesta = cliente_con_rol(Rol.MOZO).put(
+        _ruta_listo(comanda_con_lineas), json={"cantidad_lista": 2}
+    )
+
+    assert respuesta.status_code == 403
 
 
 def test_get_detalles_incluye_cantidad_lista_ordenado_por_id(

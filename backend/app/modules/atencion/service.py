@@ -282,15 +282,25 @@ def _facturadas_y_mesas(db: Session, comandas: list) -> tuple[set[int], dict[int
     return facturadas, numeros
 
 
+def _avance(unidades: tuple[int, int, int]) -> dict[str, int]:
+    total, listas, entregadas = unidades
+    return {
+        "unidades_total": total,
+        "unidades_listas": listas,
+        "unidades_entregadas": entregadas,
+    }
+
+
 def listar_comandas(
     db: Session,
     parametros: ParametrosPaginacion,
     mesa_id: int | None = None,
     estado: EstadoComanda | None = None,
 ) -> Pagina[ComandaListado]:
-    """Página de comandas con el número de mesa y si cada una ya tiene factura (sin N+1)."""
+    """Página de comandas con mesa, factura y unidades listas y entregadas (sin N+1)."""
     comandas, total = repository.listar_comandas(db, parametros, mesa_id, estado)
     facturadas, numeros = _facturadas_y_mesas(db, comandas)
+    unidades = repository.sumar_unidades(db, [c.id for c in comandas])
     return Pagina(
         items=[
             ComandaListado(
@@ -301,6 +311,7 @@ def listar_comandas(
                 fecha_hora=comanda.fecha_hora,
                 mesa_numero=numeros.get(comanda.mesa_id),
                 facturada=comanda.id in facturadas,
+                **_avance(unidades.get(comanda.id, (0, 0, 0))),
             )
             for comanda in comandas
         ],
