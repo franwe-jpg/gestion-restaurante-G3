@@ -96,10 +96,17 @@ function useComandaDesdeUrl(abrir: (id: number) => void) {
 }
 
 /** Modal de entregas que además se abre desde `?verComanda=<id>`. */
-function useEntregasConEnlace() {
+/** Al cerrar «Entregas» se actualiza el listado para que «Avance» refleje lo marcado. */
+function useEntregasConEnlace(alCerrar: () => void) {
   const modal = useEntregasModal();
   useComandaDesdeUrl(modal.irAEntregas);
-  return modal;
+  return {
+    ...modal,
+    salirDeEntregas: () => {
+      modal.salirDeEntregas();
+      alCerrar();
+    },
+  };
 }
 
 /** Número real de la mesa (lo trae el listado); si faltara, el id. */
@@ -187,6 +194,8 @@ function PanelComandasDeLaPagina({
       aviso={aviso}
       puedeOperar={opera}
       puedeFacturar={puede('PAGOS_OPERAR')}
+      verListos={puede('COMANDAS_MARCAR_LISTO')}
+      verEntregados={opera}
       onCerrar={cerrar}
       onEntregas={irAEntregas}
       onModificar={setModificarId}
@@ -243,7 +252,7 @@ export function AtencionPage() {
   const enlaces = useEnlacesAtencion();
   const [modificarId, setModificarId] = useState<number | null>(null);
   const [aviso, setAviso] = useState('');
-  const { entregas, irAEntregas, salirDeEntregas } = useEntregasConEnlace();
+  const { entregas, irAEntregas, salirDeEntregas } = useEntregasConEnlace(comandas.actualizar);
   const cerrar = useCerrarDelListado(comandas, setAviso);
   const reabrir = useReabrirComanda(comandas.recargar, setAviso);
   const anular = useAnularComanda(comandas.recargar, setAviso);

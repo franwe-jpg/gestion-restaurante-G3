@@ -246,6 +246,29 @@ it('?verComanda=<id> abre las entregas de esa comanda y quita el parámetro (map
   await waitFor(() => expect(screen.getByTestId('ubicacion')).toHaveTextContent(/^\/atencion$/));
 });
 
+it('al cerrar «Entregas» actualiza el listado y «Avance» muestra lo marcado', async () => {
+  const conAvance = (entregadas: number) => ({
+    exito: true,
+    datos: {
+      ...PAGINA,
+      items: [
+        { ...COMANDA, unidades_total: 2, unidades_listas: 2, unidades_entregadas: entregadas },
+      ],
+    },
+  });
+  vi.mocked(api.listarComandas).mockResolvedValue(conAvance(1));
+  vi.mocked(api.consultarEntregas).mockResolvedValue({ exito: true, datos: entregas(1) });
+  renderEn('/atencion');
+  fireEvent.click(await screen.findByRole('button', { name: 'Entregas de la comanda #3' }));
+  await screen.findByRole('dialog', { name: /Entregas de la comanda #3/ });
+  vi.mocked(api.listarComandas).mockResolvedValue(conAvance(2));
+
+  fireEvent.click(screen.getByRole('button', { name: 'Volver' }));
+
+  expect(await screen.findByText('2/2 entregados')).toBeInTheDocument();
+  expect(screen.queryByText('1/2 entregados')).toBeNull();
+});
+
 it('?verComanda= con un valor inválido no abre nada y se quita de la URL', async () => {
   renderEn('/atencion?verComanda=abc');
   await screen.findByText('Comanda #3');

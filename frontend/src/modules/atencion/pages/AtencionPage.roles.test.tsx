@@ -109,43 +109,56 @@ describe('Atención: el encargado y el mozo operan', () => {
 });
 
 describe('Atención: el diálogo de entregas según el rol', () => {
-  it.each([['ENCARGADO'], ['MOZO']] as const)(
-    'el %s abre «Entregas» con los controles de entrega y de listo',
-    async (rol) => {
-      usarRoles([rol]);
-      abrirEn();
-      await screen.findByText('Comanda #3');
+  it('el ENCARGADO abre «Entregas» con los controles de entrega y de listo', async () => {
+    usarRoles(['ENCARGADO']);
+    abrirEn();
+    await screen.findByText('Comanda #3');
 
-      fireEvent.click(screen.getByRole('button', { name: 'Entregas de la comanda #3' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Entregas de la comanda #3' }));
 
-      const dialogo = await screen.findByRole('dialog', { name: 'Entregas de la comanda #3' });
-      expect(
-        await within(dialogo).findByRole('button', { name: 'Sumar una unidad de Milanesa' }),
-      ).toBeEnabled();
-      expect(
-        within(dialogo).getByRole('button', { name: 'Marcar una unidad lista de Milanesa' }),
-      ).toBeEnabled();
-      expect(
-        within(dialogo).getByRole('button', { name: 'Entregar todo de Milanesa' }),
-      ).toBeEnabled();
-    },
-  );
+    const dialogo = await screen.findByRole('dialog', { name: 'Entregas de la comanda #3' });
+    expect(
+      await within(dialogo).findByRole('button', { name: 'Sumar una unidad de Milanesa' }),
+    ).toBeEnabled();
+    expect(
+      within(dialogo).getByRole('button', { name: 'Marcar una unidad lista de Milanesa' }),
+    ).toBeEnabled();
+    expect(
+      within(dialogo).getByRole('button', { name: 'Entregar todo de Milanesa' }),
+    ).toBeEnabled();
+  });
+
+  it('el MOZO entrega pero no marca listo: eso lo hace el chef', async () => {
+    usarRoles(['MOZO']);
+    abrirEn();
+    await screen.findByText('Comanda #3');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Entregas de la comanda #3' }));
+
+    const dialogo = await screen.findByRole('dialog', { name: 'Entregas de la comanda #3' });
+    expect(
+      await within(dialogo).findByRole('button', { name: 'Sumar una unidad de Milanesa' }),
+    ).toBeEnabled();
+    expect(within(dialogo).queryByRole('button', { name: /lista|listo/ })).toBeNull();
+    expect(within(dialogo).getAllByText('· marca el chef').length).toBeGreaterThan(0);
+  });
 });
 
 describe('Atención: el chef solo ve comandas', () => {
   beforeEach(() => usarRoles(['CHEF']));
 
-  it('ve el listado con «Ver detalle» y sin crear, editar, entregas, cerrar, reabrir, anular ni facturar', async () => {
+  it('ve el listado con «Entregas» y sin crear, editar, cerrar, reabrir, anular ni facturar', async () => {
     abrirEn();
 
     expect(await screen.findByText('Comanda #3')).toBeInTheDocument();
-    expect(
-      screen.getByRole('button', { name: 'Ver detalle de la comanda #3' }),
-    ).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Entregas de la comanda #3' })).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Nueva comanda' })).not.toBeInTheDocument();
     expect(
-      screen.queryByRole('button', { name: /Entregas de la comanda/ }),
+      screen.queryByRole('button', { name: 'Ver detalle de la comanda #3' }),
     ).not.toBeInTheDocument();
+    expect(
+      screen.getByRole('button', { name: 'Ver detalle de la comanda #4' }),
+    ).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /Modificar comanda/ })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /Cambiar mozo/ })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /Cerrar comanda/ })).not.toBeInTheDocument();
@@ -165,16 +178,16 @@ describe('Atención: el chef solo ve comandas', () => {
   });
 });
 
-describe('Atención: el chef marca listo desde el detalle', () => {
+describe('Atención: el chef marca listo desde «Entregas»', () => {
   beforeEach(() => usarRoles(['CHEF']));
 
-  it('abre el detalle con controles de listo y sin los botones de entrega', async () => {
+  it('abre «Entregas» con controles de listo y sin los botones de entrega', async () => {
     abrirEn();
     await screen.findByText('Comanda #3');
 
-    fireEvent.click(screen.getByRole('button', { name: 'Ver detalle de la comanda #3' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Entregas de la comanda #3' }));
 
-    const dialogo = await screen.findByRole('dialog', { name: 'Detalle de la comanda #3' });
+    const dialogo = await screen.findByRole('dialog', { name: 'Entregas de la comanda #3' });
     expect(await within(dialogo).findByText('Milanesa')).toBeInTheDocument();
     expect(within(dialogo).getByText('Entregados: 1 de 2')).toBeInTheDocument();
     expect(
@@ -187,12 +200,12 @@ describe('Atención: el chef marca listo desde el detalle', () => {
     expect(api.listarMesas).not.toHaveBeenCalled();
   });
 
-  it('marca una línea como lista desde el detalle', async () => {
+  it('marca una línea como lista desde «Entregas»', async () => {
     vi.mocked(api.marcarListo).mockResolvedValue({ exito: true, datos: ENTREGAS_LISTAS });
     abrirEn();
     await screen.findByText('Comanda #3');
-    fireEvent.click(screen.getByRole('button', { name: 'Ver detalle de la comanda #3' }));
-    const dialogo = await screen.findByRole('dialog', { name: 'Detalle de la comanda #3' });
+    fireEvent.click(screen.getByRole('button', { name: 'Entregas de la comanda #3' }));
+    const dialogo = await screen.findByRole('dialog', { name: 'Entregas de la comanda #3' });
 
     fireEvent.click(
       await within(dialogo).findByRole('button', { name: 'Marcar todo listo de Milanesa' }),

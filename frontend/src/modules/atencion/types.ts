@@ -9,6 +9,10 @@ export interface ComandaResumen {
   /** Solo en el listado: número de la mesa (M3) y si la comanda ya tiene factura (M6). */
   mesa_numero?: number | null;
   facturada?: boolean;
+  /** Solo en el listado: unidades pedidas, listas en cocina (incluye lo entregado) y entregadas. */
+  unidades_total?: number;
+  unidades_listas?: number;
+  unidades_entregadas?: number;
 }
 export interface DetalleComandaCrear {
   producto_id: number | null;
