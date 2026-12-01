@@ -26,12 +26,12 @@ it('el Documento ISFPP abre el PDF en otra pestaña y lo descarga', () => {
   click.mockRestore();
 });
 
-it('la Infografía todavía no está: se ve deshabilitada con «Próximamente»', () => {
+it('la Infografía está disponible: abre el HTML en otra pestaña y lo descarga', () => {
   render(<PieDePagina />);
 
-  const infografia = screen.getByRole('link', { name: 'Infografía (próximamente)' });
-  expect(infografia).toHaveAttribute('aria-disabled', 'true');
-  expect(infografia).toHaveAttribute('title', 'Próximamente');
-  expect(infografia).not.toHaveAttribute('href');
-  expect(DOCUMENTOS.find((d) => d.etiqueta === 'Infografía')?.disponible).toBe(false);
+  const infografia = screen.getByRole('link', { name: 'Infografía' });
+  expect(infografia).toHaveAttribute('href', '/infografia.html');
+  expect(infografia).toHaveAttribute('download', 'infografia.html');
+  expect(infografia).not.toHaveAttribute('aria-disabled');
+  expect(DOCUMENTOS.find((d) => d.etiqueta === 'Infografía')?.disponible).toBe(true);
 });
